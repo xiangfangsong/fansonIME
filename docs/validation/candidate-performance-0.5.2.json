@@ -1,0 +1,56 @@
+{
+  "environment": "API31 debug emulator; fixed public\/synthetic data; UI construction\/measurement only; not phone latency",
+  "zhi": {
+    "total_candidates": 604,
+    "visible_buttons": 4,
+    "old_strategy_all_buttons": {
+      "median_ms": 67.290354,
+      "max_ms": 73.833122
+    },
+    "new_visible_strip": {
+      "median_ms": 0.956716,
+      "max_ms": 1.059919
+    }
+  },
+  "shi": {
+    "total_candidates": 404,
+    "visible_buttons": 4,
+    "old_strategy_all_buttons": {
+      "median_ms": 46.498714,
+      "max_ms": 60.708956
+    },
+    "new_visible_strip": {
+      "median_ms": 1.045221,
+      "max_ms": 1.085991
+    }
+  },
+  "qi": {
+    "total_candidates": 536,
+    "visible_buttons": 4,
+    "old_strategy_all_buttons": {
+      "median_ms": 56.137246,
+      "max_ms": 74.0978
+    },
+    "new_visible_strip": {
+      "median_ms": 1.268371,
+      "max_ms": 1.482199
+    }
+  },
+  "wei": {
+    "total_candidates": 434,
+    "visible_buttons": 4,
+    "old_strategy_all_buttons": {
+      "median_ms": 50.663129,
+      "max_ms": 53.025694
+    },
+    "new_visible_strip": {
+      "median_ms": 0.922999,
+      "max_ms": 1.546388
+    }
+  },
+  "synthetic_expanded": {
+    "total": 125,
+    "initial_available": 40,
+    "attached_buttons": 12
+  }
+}

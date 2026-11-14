@@ -9,11 +9,20 @@ import com.fanson.ime.engine.Candidate
 
 /** Two lines inside the existing header; readings never become committed text. */
 fun candidateButton(ui: Ui, candidate: Candidate, readings: Boolean, select: () -> Unit): Button {
+    return ui.button("", action = select).apply { bindCandidate(ui, candidate, readings) }
+}
+
+fun candidateLabel(candidate: Candidate): String = candidate.text + if (candidate.exact) "" else " · ${candidate.code}"
+
+/** Rebind recycled cells without retaining a click closure for an old candidate. */
+fun Button.bindCandidate(ui: Ui, candidate: Candidate, readings: Boolean) {
     val annotation = if (readings) candidate.reading.ifEmpty { "暂无读音" } else ""
     val displayText = if (readings) candidate.text.replace(Regex("\\s+"), " ") else candidate.text
-    val label = if (readings) displayText + "\n" + annotation
-        else candidate.text + if (candidate.exact) "" else " · ${candidate.code}"
-    return ui.button(label, action = select).apply {
+    val label = if (readings) displayText + "\n" + annotation else candidateLabel(candidate)
+    apply {
+        tag = candidate
+        text = label
+        contentDescription = label
         textSize = 18f
         setPadding(ui.context.dp(12), 0, ui.context.dp(12), 0)
         if (readings) {

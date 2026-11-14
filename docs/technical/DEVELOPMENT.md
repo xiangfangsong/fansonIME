@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.5.2 新增 `CandidatePagesTest` 4 项与惰性布局 3 项；`CandidatePerformanceChecks` 验证实际热拼音、可见控件数量、40→80→末页、滚动锚点、回收选择、关闭回调、读音和图标原生渲染。专项 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus candidates`，完整回归也包含这些检查；性能对照仅为模拟器固定数据主线程构建/测量策略，详见 [验证](../validation/VALIDATION-0.5.2.md) 和 [维护说明](CANDIDATE_PERFORMANCE.md)。
+
 0.5.1 的 `BackupFrequencyTest` 覆盖快照/恢复/代数；`PersonalBackupChecks` 使用合成 JSON 与独立 SQLite fixture 验证分类、格式、事务和界面。专项执行 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus backup`；完整回归也包含备份检查。系统选择器真实打开与返回、测试拦截返回 URI 的区别，以及本轮实际命令见 [0.5.1](../validation/VALIDATION-0.5.1.md)。规格见 [个人备份](PERSONAL_BACKUP.md)。
 
 0.5.0 新增 `PinyinEngineTest`（合成词典的拼音、分隔符、清码、无匹配、回车、简繁）与仪器测试 `checkPinyinUi`（实际离线数据、Z 真实触摸与队列屏障、生命周期、搜索、偏好、字根及主题）。可用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus pinyin` 专项验证；完整回归省略 Focus。资源脚本增加拼音数据库、压缩源原始哈希及许可检查，离线重建 `python tools/prepare_pinyin_data.py`；当次结果见 [0.5.0](../validation/VALIDATION-0.5.0.md)。

@@ -1,10 +1,12 @@
 # 界面与面板
 
+0.5.2 普通候选条只探测前部宽度并复用可见按钮；展开由独立 `ExpandedCandidateList` 使用平台 ListView 回收行，`CandidatePages` 每批开放 40 项。完整候选和原选择链路保持；详见 [候选性能与图标](CANDIDATE_PERFORMANCE.md)。
+
 0.5.1 设置页“隐私与数据”增加 JSON 导入/导出，独立 `BackupController` 管四类复选框、系统文件选择器和后台反馈。缺失类别禁用，空类别可选，未选内容保留；导入成功重建设置页。详见 [个人备份](PERSONAL_BACKUP.md)。
 
 0.5.0：正式拼音复用中文标点、简繁、候选和辅助面板；五笔临时拼音保持五笔键帽与空格语言标签，Z 显示选中深色图标。Z 长按独立于字根开关，临时 L 长按作为音节分隔符；搜索按实际引擎路由。完整状态规则见 [拼音说明](PINYIN_INPUT.md)。
 
-基线见 [入口](README.md)。当前界面通过原生 `LinearLayout/GridLayout/ScrollView/Button` 程序化创建。大部分布局在服务内构建，不采用 XML 键盘、Compose 或 RecyclerView。
+基线见 [入口](README.md)。当前界面通过原生 `LinearLayout/GridLayout/ScrollView/ListView/Button` 程序化创建。大部分布局在服务内构建，不采用 XML 键盘、Compose 或 RecyclerView。
 
 ## 渲染入口与状态归属
 
@@ -44,13 +46,13 @@ val showCandidates = inputPanel && currentCode.isNotEmpty() && !password &&
 
 ## 候选测量、选择与展开
 
-普通模式先测量每个候选按钮自然宽度；编码提示最多 120dp，且不超过当前候选条宽度的 30%。剩余区域交给 `CandidateRowLayout.plan()`：
+普通模式用一个离屏探针顺序测量前部候选自然宽度，到首个超过整行宽度的项停止，只创建/复用最终可见的按钮；编码提示最多 120dp，且不超过当前候选条宽度的 30%。剩余区域交给 `CandidateRowLayout.plan()`：
 
 1. 所有候选和间距能放下时，不预留箭头空间。
 2. 放不下时预留至多 44dp 的箭头与间距，按顺序放完整候选，不横向滚动。
 3. 第一项本身过长时使用剩余槽位显示省略文本；仍可点选原候选。
 
-候选按钮直接选择，只有独立箭头展开/收起。普通展开网格三列，单元高 52dp，使用同一 `candidateSnapshot`。刷新输入会清除 `expanded`；若重新测量已不溢出，则通过延迟回调自动收起。该回调用 `revision`、当前溢出值和 attached 状态拒绝旧布局通知，避免在 `onMeasure()` 中直接递归重绘。
+候选按钮直接选择，只有独立箭头展开/收起。普通展开使用 `ExpandedCandidateList` 的三列原生 ListView 行，单元高 52dp 加上下各 2dp 边距，使用同一 `candidateSnapshot`。首次及每批开放最多 40 项，接近末尾两行后下一帧继续开放，实际只绑定可见行和回收池；追加不重设滚动位置，脱离窗口取消加载。刷新输入会清除 `expanded`；若重新测量已不溢出，则通过延迟回调自动收起。该回调用 `revision`、当前溢出值和 attached 状态拒绝旧布局通知，避免在 `onMeasure()` 中直接递归重绘。
 
 读音模式复用 44dp 高度，按钮内部两行显示“候选文字＋12sp 读音”。候选行使用横向 ScrollView，保留全部读音；溢出仍显示展开箭头。展开网格改两列，格内允许横向滚动。普通模式的无横滑/省略规则不能直接复用于读音模式。
 

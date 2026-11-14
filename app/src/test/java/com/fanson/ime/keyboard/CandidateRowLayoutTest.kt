@@ -31,4 +31,21 @@ class CandidateRowLayoutTest {
         assertFalse(CandidateRowLayout.plan(widths, 248, 44, 4).overflow)
         assertTrue(CandidateRowLayout.plan(widths, 200, 44, 4).overflow)
     }
+    @Test fun thousandsOfHiddenCandidatesDoNotNeedWidthMeasurement() {
+        val measured = mutableListOf<Int>()
+        val plan = CandidateRowLayout.plan(10_000, 212, 44, 4) { measured += it; 80 }
+        assertEquals(CandidateRowPlan(listOf(80, 80), true), plan)
+        assertEquals(listOf(0, 1, 2), measured)
+    }
+    @Test fun oversizedFirstCandidateStopsBeforeTouchingTheTail() {
+        var measured = 0
+        val plan = CandidateRowLayout.plan(604, 200, 44, 4) { measured++; 500 }
+        assertEquals(CandidateRowPlan(listOf(152), true), plan)
+        assertEquals(1, measured)
+    }
+    @Test fun allCandidatesFitWithoutLosingTheSpaceReservedForAnUnneededArrow() {
+        var measured = 0
+        assertEquals(CandidateRowPlan(listOf(80, 80), false), CandidateRowLayout.plan(2, 164, 44, 4) { measured++; 80 })
+        assertEquals(2, measured)
+    }
 }

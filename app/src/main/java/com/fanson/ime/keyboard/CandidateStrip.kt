@@ -20,6 +20,12 @@ class CandidateStrip(
     private val overflowChanged: (Boolean) -> Unit
 ) : ViewGroup(ui.context) {
     private val buttons = mutableListOf<Button>()
+    private val normalPool = mutableListOf<Button>()
+    private var candidates: List<Candidate> = emptyList()
+    private var readings = false
+    private val measureProbe by lazy {
+        candidateButton(ui, Candidate("", ""), false) {}.apply { layoutParams = LayoutParams(-2, -1) }
+    }
     private var arrow: Button? = null
     private var hint: View? = null
     private var readingScroll: HorizontalScrollView? = null
@@ -43,6 +49,14 @@ class CandidateStrip(
     fun submit(candidates: List<Candidate>, expanded: Boolean, emptyHint: String, composition: String = "", readings: Boolean = false) {
         revision++
         reportedOverflow = null
+        if (candidates.isNotEmpty() && this.candidates === candidates && this.readings == readings && composingLabel.text.toString() == composition) {
+            this.expanded = expanded
+            updateArrow()
+            requestLayout()
+            return
+        }
+        this.candidates = candidates
+        this.readings = readings
         plan = CandidateRowPlan(emptyList(), false)
         removeAllViews(); buttons.clear(); arrow = null; hint = null; readingScroll = null
         this.expanded = expanded
@@ -62,7 +76,7 @@ class CandidateStrip(
                     addView(readingContent)
                 }.also { addView(it) }
             }
-            candidates.forEachIndexed { index, candidate ->
+            if (readings) candidates.forEachIndexed { index, candidate ->
                 val button = candidateButton(ui, candidate, readings) {
                     select(candidate)
                 }.apply {
@@ -75,7 +89,11 @@ class CandidateStrip(
             arrow = ui.iconButton(
                 if (expanded) R.drawable.ic_collapse_candidates else R.drawable.ic_expand_candidates,
                 if (expanded) "收起候选" else "展开候选"
-            ) { if (this.expanded) collapse() else expand() }.also { it.visibility = GONE; addView(it) }
+            ) { if (this.expanded) collapse() else expand() }.also {
+                it.visibility = GONE
+                it.layoutParams = LayoutParams(-2, -1)
+                if (readings) addView(it)
+            }
         }
         requestLayout()
     }
@@ -88,15 +106,14 @@ class CandidateStrip(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = resolveSize(context.dp(44), heightMeasureSpec)
-        val natural = buttons.map {
+        val natural = if (readings) buttons.map {
             it.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
             it.measuredWidth
-        }
+        } else emptyList()
         val hasComposition = composingLabel.parent === this
         if (hasComposition) composingLabel.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         val wantedComposition = if (hasComposition) composingLabel.measuredWidth.coerceAtMost(context.dp(120)) else 0
-        val desired = natural.sum() + gap * (natural.size - 1).coerceAtLeast(0) + wantedComposition + if (hasComposition) gap else 0
-        val width = resolveSize(desired, widthMeasureSpec)
+        val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) resources.displayMetrics.widthPixels else MeasureSpec.getSize(widthMeasureSpec)
         composingWidth = wantedComposition.coerceAtMost((width * .3f).toInt())
         contentLeft = if (hasComposition) (composingWidth + gap).coerceAtMost(width) else 0
         val candidateWidth = (width - contentLeft).coerceAtLeast(0)
@@ -115,7 +132,27 @@ class CandidateStrip(
             reportOverflow()
             return
         }
-        plan = CandidateRowLayout.plan(natural, candidateWidth, arrowWidth, gap)
+        plan = CandidateRowLayout.plan(candidates.size, candidateWidth, arrowWidth, gap) { index ->
+            val label = candidateLabel(candidates[index])
+            if (measureProbe.text.toString() != label) measureProbe.text = label
+            measureProbe.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+            measureProbe.measuredWidth
+        }
+        while (buttons.size > plan.widths.size) removeViewInLayout(buttons.removeAt(buttons.lastIndex))
+        for (index in plan.widths.indices) {
+            val button = if (index < buttons.size) buttons[index] else {
+                if (index == normalPool.size) {
+                    normalPool += createNormalButton(index, candidates[index])
+                }
+                normalPool[index].also { cell ->
+                    buttons += cell
+                    val beforeArrow = arrow?.takeIf { it.parent === this }?.let(::indexOfChild) ?: -1
+                    addViewInLayout(cell, beforeArrow, cell.layoutParams, true)
+                }
+            }
+            if (button.tag !== candidates[index]) button.bindCandidate(ui, candidates[index], false)
+        }
+        arrow?.takeIf { it.parent == null }?.let { addViewInLayout(it, -1, it.layoutParams, true) }
         buttons.forEachIndexed { index, button ->
             button.visibility = if (index < plan.widths.size) VISIBLE else GONE
             if (index < plan.widths.size) button.measure(
@@ -131,6 +168,18 @@ class CandidateStrip(
         setMeasuredDimension(width, height)
         reportOverflow()
     }
+
+    private fun updateArrow() {
+        arrow?.apply {
+            foreground = context.getDrawable(if (expanded) R.drawable.ic_collapse_candidates else R.drawable.ic_expand_candidates)?.mutate()?.apply { setTint(ui.palette.ink) }
+            contentDescription = if (expanded) "收起候选" else "展开候选"
+            tooltipText = contentDescription
+        }
+    }
+
+    private fun createNormalButton(index: Int, candidate: Candidate): Button =
+        candidateButton(ui, candidate, false) { (normalPool[index].tag as? Candidate)?.let(select) }
+            .apply { layoutParams = LayoutParams(-2, -1) }
 
     private fun reportOverflow() {
         if (reportedOverflow != plan.overflow) {

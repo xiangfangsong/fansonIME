@@ -40,6 +40,7 @@ import com.fanson.ime.keyboard.Palette
 import com.fanson.ime.keyboard.KeyboardShortcuts
 import com.fanson.ime.keyboard.HapticFeedback
 import com.fanson.ime.keyboard.CandidateStrip
+import com.fanson.ime.keyboard.ExpandedCandidateList
 import com.fanson.ime.keyboard.candidateButton
 import com.fanson.ime.keyboard.EmojiCategoryStrip
 import com.fanson.ime.keyboard.SymbolPanel
@@ -564,6 +565,15 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun renderCandidates() {
+        if (!expanded) {
+            (body?.getChildAt(0) as? ExpandedCandidateList)?.let { stale ->
+                stale.invalidateSnapshot()
+                // Selection/panel actions may already rebuild the body later in this turn.
+                main.post {
+                    if (!destroyed && !expanded && body?.getChildAt(0) === stale) renderBody()
+                }
+            }
+        }
         val inputPanel = panel == "keyboard" || (panel == "emoji" && emojiSearching)
         val showCandidates = inputPanel && currentCode.isNotEmpty() && !password && (chinese || (english && spelling))
         toolbar?.visibility = if (showCandidates) View.GONE else View.VISIBLE
@@ -850,21 +860,7 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderExpanded(container: LinearLayout) {
-        val scroll = ScrollView(this)
-        val grid = GridLayout(this).apply { columnCount = if (chinese && showingReadings) 2 else 3 }
-        candidateSnapshot.forEach { candidate ->
-            val button = candidateButton(ui, candidate, chinese && showingReadings) { select(candidate) }.apply {
-                if (!showingReadings) { textSize = 16f; setPadding(dp(3), 0, dp(3), 0) }
-            }
-            val cell: View = if (chinese && showingReadings) HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false; isFillViewport = true
-                addView(button, ViewGroup.LayoutParams(-2, -1))
-            } else button
-            grid.addView(cell, GridLayout.LayoutParams().apply {
-                width = 0; height = dp(52); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(dp(2), dp(2), dp(2), dp(2))
-            })
-        }
-        scroll.addView(grid); container.addView(scroll, LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
+        container.addView(ExpandedCandidateList(ui, candidateSnapshot, chinese && showingReadings, ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
         container.addView(ui.button("返回键盘") { setCandidatesExpanded(false) }, LinearLayout.LayoutParams(-1, dp(44)))
     }
 

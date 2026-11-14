@@ -41,14 +41,23 @@ class SmokeInstrumentation : Instrumentation() {
     private var shortcutsOnly = false
     private var pinyinOnly = false
     private var backupOnly = false
+    private var candidatesOnly = false
     override fun onCreate(arguments: Bundle?) {
         shortcutsOnly = arguments?.getString("focus") == "keyboard_shortcuts"
         pinyinOnly = arguments?.getString("focus") == "pinyin"
         backupOnly = arguments?.getString("focus") == "backup"
+        candidatesOnly = arguments?.getString("focus") == "candidates"
         super.onCreate(arguments); start()
     }
     override fun onStart() {
         try {
+            if (candidatesOnly || (!shortcutsOnly && !pinyinOnly && !backupOnly)) {
+                passed += CandidatePerformanceChecks.run(this)
+                if (candidatesOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
             if (backupOnly || (!shortcutsOnly && !pinyinOnly)) {
                 passed += PersonalBackupChecks.run(this)
                 if (backupOnly) {
@@ -751,7 +760,7 @@ class SmokeInstrumentation : Instrumentation() {
             passed += "reading_row_real_swipe_without_accidental_candidate_commit_ui"
             click("展开候选"); await { findButton("收起候选") != null }
             runOnMainSync {
-                val grid = windows().filterIsInstance<android.widget.GridLayout>().first { visible(it) && allViews(it).filterIsInstance<Button>().any { b -> b.text.toString() == "行\n$xingReading" } }
+                val grid = windows().filterIsInstance<com.fanson.ime.keyboard.ExpandedCandidateList>().first { visible(it) && allViews(it).filterIsInstance<Button>().any { b -> b.text.toString() == "行\n$xingReading" } }
                 check(grid.columnCount == 2)
                 check(allViews(grid).filterIsInstance<Button>().any { it.contentDescription == "行，读音：$xingReading" })
             }
