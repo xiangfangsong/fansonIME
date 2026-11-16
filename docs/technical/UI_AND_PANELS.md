@@ -1,5 +1,7 @@
 # 界面与面板
 
+0.5.3：退格连发 Runnable 在执行前及执行后都检查 `repeatAction === this`。`render()`、`renderBody()`、会话失效或 UP/CANCEL 取消后，即使取消发生于 deleteKey 内部，也不会在回调尾部重新排队。原 420ms 启动、85ms 间隔、Button 短按与无障碍点击路径保持；检查见 [0.5.3](../validation/VALIDATION-0.5.3.md)。
+
 0.5.2 普通候选条只探测前部宽度并复用可见按钮；展开由独立 `ExpandedCandidateList` 使用平台 ListView 回收行，`CandidatePages` 每批开放 40 项。完整候选和原选择链路保持；详见 [候选性能与图标](CANDIDATE_PERFORMANCE.md)。
 
 0.5.1 设置页“隐私与数据”增加 JSON 导入/导出，独立 `BackupController` 管四类复选框、系统文件选择器和后台反馈。缺失类别禁用，空类别可选，未选内容保留；导入成功重建设置页。详见 [个人备份](PERSONAL_BACKUP.md)。

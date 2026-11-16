@@ -16,7 +16,7 @@ class EnglishLexicon(rankedWords: List<String>) {
         }
         val ordinary = words.subList(bound(lower), bound(lower + '{'))
             .sortedWith(compareBy<String> { it != lower }.thenBy { ranks[it] })
-            .take(80).map { word -> Candidate(EnglishContractions.cased(word, prefix), "") }
+            .take(80).map { word -> Candidate(EnglishContractions.cased(EnglishProperNames.canonical(word), prefix), "") }
         val shortcut = EnglishContractions.shortcut(prefix)
         val priority = when {
             shortcut != null -> listOf(Candidate(EnglishContractions.cased(shortcut, prefix), ""), Candidate(prefix, ""))

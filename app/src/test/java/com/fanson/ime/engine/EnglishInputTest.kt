@@ -7,6 +7,30 @@ class EnglishInputTest {
     private fun engine() = EnglishEngine(EnglishLexicon(listOf("its", "im", "id", "youre", "apple", "itself", "imagine")))
     private fun type(e: EnglishEngine, word: String) { word.forEach { if (it == '\'') e.punctuation("'") else e.letter(it) } }
 
+    @Test fun properNamesKeepDictionaryRankingAndCanonicalCaseWhileTypingLowercase() {
+        val lexicon = EnglishLexicon(listOf("english", "england", "engine", "englishman"))
+        assertEquals(listOf("English", "England", "engine", "englishman"), lexicon.lookup("eng").map { it.text })
+        assertEquals("England", lexicon.lookup("england").first().text)
+        assertEquals(listOf("ENGLISH", "ENGLAND", "ENGINE", "ENGLISHMAN"), lexicon.lookup("ENG").map { it.text })
+        assertEquals(listOf("English", "England", "Engine", "Englishman"), lexicon.lookup("Eng").map { it.text })
+    }
+    @Test fun knownPlacesAndCalendarNamesDoNotTitlecaseAmbiguousOrdinaryWords() {
+        val lexicon = EnglishLexicon(listOf("chinese", "london", "monday", "january", "may", "march", "august", "turkey", "polish"))
+        for ((input, expected) in mapOf("chinese" to "Chinese", "london" to "London", "monday" to "Monday", "january" to "January")) {
+            assertEquals(expected, lexicon.lookup(input).single().text)
+        }
+        for (input in listOf("may", "march", "august", "turkey", "polish")) assertEquals(input, lexicon.lookup(input).single().text)
+    }
+    @Test fun properNameSelectionIsExplicitAndRawWordBoundariesRemainLiteral() {
+        val e = EnglishEngine(EnglishLexicon(listOf("english", "england")))
+        type(e, "eng"); assertEquals(listOf("English"), e.select(0).commits)
+        type(e, "english"); assertEquals(listOf("english", " "), e.space().commits)
+        type(e, "england"); assertEquals(listOf("england"), e.enter().commits)
+        type(e, "english"); assertEquals(listOf("english", "."), e.punctuation(".").commits)
+        e.enabled = false; assertEquals(listOf("e"), e.letter('e').commits)
+        assertTrue(e.code.isEmpty() && e.candidates.isEmpty())
+    }
+
     @Test fun automaticConsumesOnlyOneLetterAndManualCapsSurvivesWords() {
         val state = EnglishCapitalization()
         state.refresh(true); assertEquals(EnglishCapitalization.Shift.AUTO, state.shift)

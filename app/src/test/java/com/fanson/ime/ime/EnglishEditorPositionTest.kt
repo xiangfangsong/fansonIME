@@ -24,4 +24,28 @@ class EnglishEditorPositionTest {
         position.reset(-1, -1); position.compose(5); position.commit(4); position.deleteBefore(1)
         assertFalse(position.matches(8, 8)); position.reset(8, 8); assertTrue(position.matches(8, 8))
     }
+    @Test fun missingSurroundingOffsetCanAnchorTheFirstLetterAndReplaceTheWholeWord() {
+        val position = EnglishEditorPosition()
+        position.reset(-1, -1); position.compose(1)
+        assertTrue(position.adoptUnknownComposing(6, 6, 5, 6, 1))
+        position.compose(2); assertTrue(position.matches(7, 7))
+        position.compose(5); assertTrue(position.matches(10, 10))
+        position.commit(7); assertTrue(position.matches(12, 12))
+    }
+    @Test fun unknownPositionDoesNotAdoptNavigationSelectionOrStaleWordSpans() {
+        val position = EnglishEditorPosition()
+        position.reset(-1, -1)
+        assertFalse(position.adoptUnknownComposing(5, 5, 5, 6, 1))
+        assertFalse(position.adoptUnknownComposing(5, 6, 5, 6, 1))
+        assertFalse(position.adoptUnknownComposing(6, 6, -1, -1, 1))
+        assertFalse(position.adoptUnknownComposing(6, 6, 5, 6, 2))
+        assertFalse(position.adoptUnknownComposing(6, 6, 6, 6, 0))
+        assertFalse(position.matches(6, 6))
+    }
+    @Test fun composingSpanCannotOverrideAnAlreadyKnownCursorPrediction() {
+        val position = EnglishEditorPosition()
+        position.reset(5, 5); position.compose(2)
+        assertFalse(position.adoptUnknownComposing(9, 9, 7, 9, 2))
+        assertTrue(position.matches(7, 7))
+    }
 }

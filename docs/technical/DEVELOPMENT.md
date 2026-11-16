@@ -1,5 +1,11 @@
 # 开发与验证
 
+同版专名大小写增量使用 `-Focus english_proper_names`，只运行新增 5 组候选选择、正常/null/未知偏移整词替换、手动全大写、原词空格和关闭拼写验证；完整输入专项纳入这 5 组。JVM 可只跑 EnglishInputTest、CompletionTest、EnglishEditorPositionTest，构建与 Lint 照常，不重复无关备份/面板回归。实际本轮执行单独记录于 [0.5.3 补记](../validation/VALIDATION-0.5.3.md#同版本补充常见英文专名大小写)。
+
+0.5.3 新增 `InputRegressionChecks`，使用合成 EditText 和 InputConnectionWrapper 验证长按删空后松手、新输入保留、短按一次、非空连删 CANCEL，以及正常/null/offset=-1 宿主的首字母、整词确认、真实光标移动和选区替换。专项命令 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus input_regressions`，完整回归也包含这些检查。`EnglishEditorPositionTest` 新增未知锚点及导航/旧范围拒绝测试；实际执行见 [0.5.3](../validation/VALIDATION-0.5.3.md)。
+
+`-Focus input_tail` 仅执行公共准备和语言菜单之后的韩语、五笔/英文、emoji/符号/剪贴板、生命周期等原有后段检查，显式建立原前段会留下的关闭词频/自动大写状态；跳过候选性能、备份、拼音、词频与英语新特性/标点长按专项。用于前段已执行后的分组补跑，不可冒充一次完整回归通过。语言菜单内容用例通过 performLongClick 触发并等待菜单可见，真实 DOWN/UP 地球检查仍保留。
+
 0.5.2 新增 `CandidatePagesTest` 4 项与惰性布局 3 项；`CandidatePerformanceChecks` 验证实际热拼音、可见控件数量、40→80→末页、滚动锚点、回收选择、关闭回调、读音和图标原生渲染。专项 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus candidates`，完整回归也包含这些检查；性能对照仅为模拟器固定数据主线程构建/测量策略，详见 [验证](../validation/VALIDATION-0.5.2.md) 和 [维护说明](CANDIDATE_PERFORMANCE.md)。
 
 0.5.1 的 `BackupFrequencyTest` 覆盖快照/恢复/代数；`PersonalBackupChecks` 使用合成 JSON 与独立 SQLite fixture 验证分类、格式、事务和界面。专项执行 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus backup`；完整回归也包含备份检查。系统选择器真实打开与返回、测试拦截返回 URI 的区别，以及本轮实际命令见 [0.5.1](../validation/VALIDATION-0.5.1.md)。规格见 [个人备份](PERSONAL_BACKUP.md)。
@@ -62,7 +68,7 @@ python tools\verify_assets.py
 
 ## 测试分层与源码入口
 
-当前有 15 个 JVM 测试文件、153 个 `@Test`；这是源码清点，执行状态以实际报告为准。
+当前有 17 个 JVM 测试文件、169 个 `@Test`；这是源码清点，执行状态以实际报告为准。
 
 | 层次/文件 | 验证内容 | 不能代替的验证 |
 | --- | --- | --- |

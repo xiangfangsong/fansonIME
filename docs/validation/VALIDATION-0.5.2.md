@@ -124,3 +124,41 @@
 ### 2026-11-15 开源项目链接
 
 按用户要求，将下载页“查看开源项目”按钮设置为新标签打开，并加上 `rel="noopener noreferrer"`，让访客保留官网标签页。静态核对该按钮属性及 `git diff --check`；未运行网站脚本或浏览器视觉检查，未部署或提交。
+
+### 2026-11-16 连续删除与英文首字母补全排查
+
+范围：按用户要求先分析、寻找稳定复现，不修复应用代码。仅修改本排查记录、索引及技术边界说明，未改 Android 源码、既有测试、版本或构建配置，未提交/推送，未连接或调试真机。
+
+环境与实际命令：
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File tools/start_test_emulator.ps1 -Sdk E:/Android/SDK`：启动原项目专用 `emulator-5580`，保留 `.local/avd/fansonIME_API31.avd`，`adb -s emulator-5580 shell getprop sys.boot_completed` 返回 1。
+- `adb -s emulator-5580 install -r dist/FansonIME-0.5.2-debug.apk` 成功；`Get-FileHash dist/FansonIME-0.5.2-debug.apk -Algorithm SHA256` 为 `81EB3A5E977CBD8F592932C9AF2F43060981BE128EDFB5E0A850DD26045514A2`，与本版归档记录一致。选中 `com.fanson.ime/.ime.FansonInputMethodService`。
+- 在被忽略的 `.local/repro-20261116/` 创建独立 Java Instrumentation 探针（`Repro.java`、`AndroidManifest.xml`、`run.ps1`），未放入应用源码或既有测试。脚本用 JDK17 javac/jar、SDK34 d8/aapt/apksigner 编译并签署独立 `local.probe` 测试 APK。`powershell -NoProfile -ExecutionPolicy Bypass -File .local/repro-20261116/run.ps1` 安装探针并运行 `adb -s emulator-5580 shell am instrument -w local.probe/local.probe.Repro`；最终返回 `INSTRUMENTATION_CODE: -1`。原始合成结果在 `.local/repro-20261116/result.txt`（本机临时文件，不作为版本受控测试）。
+- 探针在 MainActivity 内创建合成 EditText，通过实际字母按钮 `performClick()` 输入、系统 `sendPointerSync()` 发送退格 DOWN/UP。反射仅用于读服务状态、选择英语、在对照组临时改变句首大写内存值及清理捕获的遗留任务。独立编辑器的 InputConnectionWrapper 可选择正常转发或返回 null 的 `getSurroundingText()`。不打印输入原文或候选，仅记录状态、长度和队列布尔值。
+- 准备阶段曾遇到临时 Java 文件 BOM 导致编译失败，以及 Instrumentation 启动后 IMMS 仍保留旧绑定导致未找到键盘；已分别改为无 BOM、参照既有 SmokeInstrumentation 在 Activity 附着后重新选择 IME 并强制显示。前述失败不算应用故障或复现结果。最终完整探针执行通过。
+
+删除稳定复现：
+
+1. 英语、自动拼写及句首自动大写开启，空白普通文本框。
+2. 点 a，让首字母成为 composing，句首 AUTO 被消费为 LOWER。
+3. 按住退格约 650ms（超过 420ms 连发启动阈值），删空后松手。
+4. 再点 b；立即可见预编辑长度为 1，240ms 后变为 0。
+
+最终探针 5/5 次复现。松手后每次 `Handler.hasCallbacks(原Runnable)=true`，但 `repeatAction=null`，旧退格 View 已脱离窗口。关闭句首自动大写的 5 次对照中，松手后队列无旧任务，旧 View 仍附着，240ms 后新输入长度仍为 1（0/5 故障）。对照通过临时内存字段实现，不代表实测了设置页面操作。
+
+源码因果：`deleteButton()` 的 Runnable 执行 `deleteKey()` 后无条件 `postDelayed(this,85)`；删空触发 `refreshEnglishCase()` 的 LOWER→AUTO，继而 `renderBody()`→`cancelRepeat()`。此时 Runnable 正在运行，取消只能移除已排队回调并清空引用；回到 run 尾部又重新入队，从而产生未被跟踪的连删任务。后续 UP/CANCEL 再调用 cancelRepeat 已无引用可移除。此路径不依赖中文 worker 积压。定时回调每次读取当前会话/语言，并不绑定原按下事件；跨语言、隐藏后的影响仍需后续专门回归，不能据此视为已实测。
+
+英文首字母稳定复现：
+
+1. 测试宿主正常接受 composing/提交，但让 `getSurroundingText(0,0,0)` 返回 null。
+2. 新建输入会话或进入英语，自动拼写开启。
+3. 点 a 并等待正常位置回调：正文长度 1，但服务预编辑长度变成 0。
+4. 再点 p：正文长度 2，预编辑长度仅 1，即补全从第二个字母开始。
+
+最终探针 5/5 次复现；正常转发周边位置的 5 次对照均保持首字母预编辑长度 1、第二字母后长度 2（0/5 故障）。没有修改补全词库或引擎规则。Android 官方文档明确允许该接口在宿主未实现、无法响应或连接无效时返回 null：[InputConnection.getSurroundingText](https://developer.android.com/reference/android/view/inputmethod/InputConnection#getSurroundingText(int,int,int))。
+
+源码因果：`resetEnglishPosition()` 在 null 时重置为 (-1,-1)，`EnglishEditorPosition.compose()` 对未知位置无法建立预测；首字母后的 `onUpdateSelection()` 因 `matches=false` 进入外部变化分支，实时查询仍为 null 时也不阻止清词，于是 finishComposing 并 reset 英文引擎。分支随后将预测对齐到首字母后的回调位置，因此第二个字母开始正常预编辑。这是正常位置回调被误判，并非词表漏掉首字母。
+
+边界：删除组使用真实长按触摸，字母使用现有按钮点击入口；英文 null 组是可控宿主兼容性复现，尚未证明用户遇到问题的具体应用确实返回 null，也未覆盖 offset=-1、延迟回调、宿主主动调整 composing 等其他可能。没有运行完整 JVM、Lint、资源或历史仪器回归（未改实现，不把旧结果算作本次通过）。两项仍待修复。结束后卸载独立探针并正常关闭本轮启动的项目模拟器，保留 AVD。
+
+用户后续反馈：连续删除问题已由用户在真机稳定复现；英文首字母补全问题仍难以复现。前者增加真机症状证据，但不代表修复验收；后者仅确认受控宿主下存在缺陷路径，实际故障根因仍待核实。本轮未由代理连接或调试真机，继续遵守先分析、不修改代码的要求。

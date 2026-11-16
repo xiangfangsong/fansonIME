@@ -10,8 +10,8 @@ android {
         applicationId = "com.fanson.ime"
         minSdk = 31
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.5.2"
+        versionCode = 25
+        versionName = "0.5.3"
         testInstrumentationRunner = "com.fanson.ime.SmokeInstrumentation"
     }
     buildTypes {

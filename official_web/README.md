@@ -1,6 +1,6 @@
 # FansonIME 官方网站
 
-纯静态多页面官网，直接维护 HTML/CSS/JavaScript，无构建工具、包管理器、后端或运行时依赖。当前介绍已发布的 Android 0.5.2，不包含 APK 文件。
+纯静态多页面官网，直接维护 HTML/CSS/JavaScript，无构建工具、包管理器、后端或运行时依赖。提供 Android 应用的功能介绍与下载指引，最新版本与更新说明统一以 Gitee 发行页为准，不包含 APK 文件。
 
 ## 本地查看
 
@@ -26,7 +26,7 @@ python -m http.server 8765 --bind 127.0.0.1 --directory official_web
 ## 维护
 
 - 所有资源用相对路径；支持域名根路径、子目录部署及本地文件打开。导航与页尾直接写入各 HTML，修改共享内容时同步六页。
-- 下载统一指向 `https://gitee.com/xiangfangsong/fanson-ime/releases`。导航中的站内下载页与全部 Gitee 发行页入口均以新标签打开，使用 `target="_blank" rel="noopener noreferrer"`，保留原官网页面。发布 APK 新版本时核对首页与下载页版本及全部功能描述，不在网站自动请求版本接口。
+- 下载统一指向 `https://gitee.com/xiangfangsong/fanson-ime/releases`。导航中的站内下载页与全部 Gitee 发行页入口均以新标签打开，使用 `target="_blank" rel="noopener noreferrer"`，保留原官网页面。页面不固定展示应用版本号或“全新”发布文案；例行发版无需仅为版本号修改官网。功能或兼容性变化时再核对相关描述，截图拍摄版本保留在资源来源记录中，不在网站自动请求版本接口。
 - 资源全部本地提供，不用在线字体、CDN、统计、Cookie、浏览器存储或 Service Worker；不调用 fetch/XHR/WebSocket。CSP 禁止脚本连接外部接口；第三方网站仅在点击链接后访问。
 - 浏览网页需要向实际托管服务发送页面请求，托管访问日志与应用离线原则分别说明。当前未确定域名和托管方式，不预填虚假 canonical 或站点地图域名；备案号仅按用户提供的登记编号展示，不推断对应域名或托管主体。
 - 网页布局在 760px、1050px 等断点适配；尊重减少动态效果的系统偏好，原生 FAQ 支持键盘操作，菜单支持 Escape 返回焦点。
@@ -45,6 +45,6 @@ python official_web/tools/verify_site.py
 git diff --check
 ```
 
-检查静态结构、相对链接与锚点、版本与发行页、资源哈希、关键隐私限制，以及本机临时 HTTP 服务的返回状态。该检查不代替真实浏览器视觉和无障碍验证。
+检查静态结构、相对链接与锚点、发行页入口、资源哈希、关键隐私限制，以及本机临时 HTTP 服务的返回状态。该检查不代替真实浏览器视觉和无障碍验证。
 
 部署时可直接把本目录作为静态站点根目录，无需 URL 重写或构建。保持 HTML、assets 和 LICENSE.txt 一起分发，勿把应用签名、个人 JSON 或 APK 随意复制到网站目录。源码已纳入 Git，仍处于本地开发，未部署。实际检查及当前浏览器验证限制见 [0.5.2 官网补记](../docs/validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。

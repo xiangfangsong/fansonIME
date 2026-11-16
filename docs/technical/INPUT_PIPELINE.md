@@ -1,5 +1,7 @@
 # 输入链路与引擎
 
+0.5.3 在英文 onUpdateSelection 的实时位置核对后，增加未知预测的完整 composing 范围核对与锚点恢复；已知预测及真实移动/选区的原处理保持。退格连发在执行前后核对任务身份，重绘取消后不重新入队。详见 [英文维护](ENGLISH_INPUT.md)、[界面维护](UI_AND_PANELS.md) 与 [当前验证](../validation/VALIDATION-0.5.3.md)。
+
 基线见 [入口](README.md)。核心实现是 [`FansonInputMethodService.kt`](../../app/src/main/java/com/fanson/ime/ime/FansonInputMethodService.kt) 与 [`WubiEngine.kt`](../../app/src/main/java/com/fanson/ime/engine/WubiEngine.kt) 中的公共引擎契约。
 
 ## 引擎契约与状态
@@ -96,6 +98,8 @@ sequenceDiagram
 - 空格提交原词再提交空格；标点先提交原词再提交标点，不自动用首候选纠正拼写。
 - 回车有词时先确认原词，本次不发送/换行；空码回车走宿主动作。
 - 退格优先修改预编辑词；删至空时服务设置空 composing 并结束 composing。
+
+0.5.3 补充 `EnglishProperNames`：只将词表已命中的有限常见专名候选格式化为规范拼写，再应用原全大写/首字母大写规则；例如 eng→English/England，ENG→ENGLISH/ENGLAND。原始 composing、候选排序/数量及原词空格/回车提交保持。完整清单和边界见 [英语维护](ENGLISH_INPUT.md)。
 
 0.4.2 新增独立句首大写状态、宿主位置预测和常用缩写候选。缺撇号仅完整命中时按“缩写、原词、原补全”排序，去重后最多 80；原词提交规则保持。英语 L 长按撇号可继续同一个预编辑词。关闭补全不关闭句首大写。三状态、位置回调核对、字段与性能边界见 [英语维护说明](ENGLISH_INPUT.md)。
 

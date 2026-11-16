@@ -499,6 +499,7 @@ class FansonInputMethodService : InputMethodService() {
             val cursor = currentInputConnection?.getSurroundingText(0, 0, 0)
             if (cursor != null && cursor.offset >= 0 &&
                 (cursor.offset + cursor.selectionStart != newSelStart || cursor.offset + cursor.selectionEnd != newSelEnd)) return
+            if (englishPosition.adoptUnknownComposing(newSelStart, newSelEnd, candidatesStart, candidatesEnd, currentCode.length)) return
             finishComposing()
             if (currentCode.isNotEmpty()) {
                 session.incrementAndGet()
@@ -829,7 +830,13 @@ class FansonInputMethodService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     cancelRepeat()
                     repeatAction = object : Runnable {
-                        override fun run() { deleteKey(); main.postDelayed(this, 85) }
+                        override fun run() {
+                            if (repeatAction !== this) return
+                            deleteKey()
+                            // Deleting can rebuild the keyboard and cancel this very
+                            // callback. Never resurrect it after cancellation.
+                            if (repeatAction === this) main.postDelayed(this, 85)
+                        }
                     }.also { main.postDelayed(it, 420) }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelRepeat()

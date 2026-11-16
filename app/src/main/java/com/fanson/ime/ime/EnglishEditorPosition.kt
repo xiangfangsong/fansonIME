@@ -11,6 +11,16 @@ internal class EnglishEditorPosition {
         start = selectionStart; end = selectionEnd; composingStart = -1
     }
     fun matches(selectionStart: Int, selectionEnd: Int) = start >= 0 && start == selectionStart && end == selectionEnd
+    /** A host can omit surrounding offsets while still reporting a valid composing
+     * span. Anchor an unknown prediction only when the whole current word matches
+     * that span and the cursor is at its end. Known positions still detect moves. */
+    fun adoptUnknownComposing(selectionStart: Int, selectionEnd: Int, spanStart: Int, spanEnd: Int, length: Int): Boolean {
+        if (start >= 0 && end >= 0) return false
+        if (length <= 0 || spanStart < 0 || spanEnd - spanStart != length ||
+            selectionStart != spanEnd || selectionEnd != spanEnd) return false
+        start = selectionStart; end = selectionEnd; composingStart = spanStart
+        return true
+    }
     private fun replace(length: Int): Int {
         if (start < 0 || end < 0) return -1
         val base = if (composingStart >= 0) composingStart else minOf(start, end)

@@ -42,23 +42,41 @@ class SmokeInstrumentation : Instrumentation() {
     private var pinyinOnly = false
     private var backupOnly = false
     private var candidatesOnly = false
+    private var inputRegressionsOnly = false
+    private var inputTailOnly = false
+    private var properNamesOnly = false
     override fun onCreate(arguments: Bundle?) {
         shortcutsOnly = arguments?.getString("focus") == "keyboard_shortcuts"
         pinyinOnly = arguments?.getString("focus") == "pinyin"
         backupOnly = arguments?.getString("focus") == "backup"
         candidatesOnly = arguments?.getString("focus") == "candidates"
+        inputRegressionsOnly = arguments?.getString("focus") == "input_regressions"
+        inputTailOnly = arguments?.getString("focus") == "input_tail"
+        properNamesOnly = arguments?.getString("focus") == "english_proper_names"
         super.onCreate(arguments); start()
     }
     override fun onStart() {
         try {
-            if (candidatesOnly || (!shortcutsOnly && !pinyinOnly && !backupOnly)) {
+            if (properNamesOnly) {
+                passed += InputRegressionChecks.run(this, properNamesOnly = true)
+                finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                return
+            }
+            if (inputRegressionsOnly || (!shortcutsOnly && !pinyinOnly && !backupOnly && !candidatesOnly && !inputTailOnly)) {
+                passed += InputRegressionChecks.run(this)
+                if (inputRegressionsOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
+            if (candidatesOnly || (!shortcutsOnly && !pinyinOnly && !backupOnly && !inputTailOnly)) {
                 passed += CandidatePerformanceChecks.run(this)
                 if (candidatesOnly) {
                     finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
                     return
                 }
             }
-            if (backupOnly || (!shortcutsOnly && !pinyinOnly)) {
+            if (backupOnly || (!shortcutsOnly && !pinyinOnly && !inputTailOnly)) {
                 passed += PersonalBackupChecks.run(this)
                 if (backupOnly) {
                     finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
@@ -349,7 +367,7 @@ class SmokeInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
                 return
             }
-            checkPinyinUi(editor, ::refreshKeyboard)
+            if (!inputTailOnly) checkPinyinUi(editor, ::refreshKeyboard)
             if (shortcutsOnly) {
                 setToggle("英语句首自动大写", false)
                 checkKeyboardShortcuts(activity, editor, ::refreshKeyboard)
@@ -357,10 +375,19 @@ class SmokeInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
                 return
             }
-            checkFrequencyUi(activity, editor, ::refreshKeyboard)
-            checkEnglishInput(activity, editor, ::refreshKeyboard)
-            checkKeyboardShortcuts(activity, editor, ::refreshKeyboard)
-            longPress("切换语言")
+            if (inputTailOnly) {
+                // Match the state normally established by the preceding groups.
+                setToggle("五笔按本地词频排序", false)
+                setToggle("英语句首自动大写", false)
+            } else {
+                checkFrequencyUi(activity, editor, ::refreshKeyboard)
+                checkEnglishInput(activity, editor, ::refreshKeyboard)
+                checkKeyboardShortcuts(activity, editor, ::refreshKeyboard)
+            }
+            // This assertion checks menu contents. Real DOWN/UP globe behaviour
+            // has separate checks; wait for the popup layout before inspecting it.
+            runOnMainSync { check(findButtonOnMain("切换语言").performLongClick()) }
+            await { findButton("English") != null && findButton("한국어") != null }
             runOnMainSync {
                 val menu = windows().filterIsInstance<android.widget.LinearLayout>().first { visible(it) && it.contentDescription == "输入语言列表" }
                 val items = (0 until menu.childCount).map { menu.getChildAt(it) as Button }
