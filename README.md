@@ -1,5 +1,7 @@
 # 放松输入法 · FansonIME
 
+官网本地开发：[`official_web/index.html`](official_web/index.html)，纯静态多页面，介绍永不联网原则、特色功能、五笔传承与下载使用；[预览及维护说明](official_web/README.md)。源码已纳入 Git，尚未部署。官网检查见 [0.5.2 官网补记](docs/validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。
+
 当前开发版 **0.5.2 / 24** 优化大量同音候选：顶部只创建可见按钮，展开首次及每批开放最多 40 条，滚动时复用控件；保留全部候选、排序和前缀补全。图标改为绿色键盘与划线地球，保持纯离线、无新增权限。规则见 [候选性能与图标](docs/technical/CANDIDATE_PERFORMANCE.md)，本次实际检查见 [0.5.2](docs/validation/VALIDATION-0.5.2.md)。用户已于 2026-11-14 确认真机验收通过并授权提交，未授权推送。下方保留历史版本记录。
 
 此前 **0.5.1 / 23** 新增四类可选 JSON 备份：自定义短语、emoji 使用次数与最近顺序、五笔词频、个性化设置。双向可选，导入缺失类别禁用；通过系统文件选择器，不增加存储权限。使用与覆盖规则见 [个人备份](docs/technical/PERSONAL_BACKUP.md)，本轮验收状态见 [0.5.1 验证](docs/validation/VALIDATION-0.5.1.md)，用户已于 2026-11-13 确认真机验收通过并授权提交，未授权推送。下方保留历史版本记录。

@@ -1,5 +1,7 @@
 # 文档导航
 
+新增[静态官网维护](technical/OFFICIAL_WEB.md)与[本地预览入口](../official_web/index.html)：六个原生 HTML 页面，未部署，待用户审阅；[实际检查及浏览器验证限制](validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。
+
 当前开发版 **0.5.2 / 24** 新增 [候选按需显示与离线图标说明](technical/CANDIDATE_PERFORMANCE.md)，保留完整候选和前缀补全，展开按每批 40 条开放并回收控件。实际验证见 [0.5.2](validation/VALIDATION-0.5.2.md)，用户已于 2026-11-14 确认真机验收通过并授权提交，未授权推送；下方保留历史记录。
 
 此前 **0.5.1 / 23** 新增 [个人 JSON 备份](technical/PERSONAL_BACKUP.md)，四类内容双向可选、缺失类别禁用，无新权限或依赖。当前实际检查与限制见 [0.5.1](validation/VALIDATION-0.5.1.md)；用户已于 2026-11-13 确认真机验收通过并授权提交，未授权推送。下方为历史验收状态。
