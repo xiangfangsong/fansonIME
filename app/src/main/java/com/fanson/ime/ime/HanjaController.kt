@@ -27,11 +27,12 @@ class HanjaController(
     private var anchor: HanjaTarget? = null
     private var match: HanjaMatch? = null
     val active get() = anchor != null
-    val reading get() = match?.reading ?: anchor?.text.orEmpty()
+    val sourceText get() = match?.source ?: anchor?.text.orEmpty()
+    val outputLabel get() = anchor?.direction?.outputLabel ?: "汉字"
     val candidates get() = match?.candidates.orEmpty()
 
     private fun capture(): HanjaTarget? {
-        val surrounding = connection()?.getSurroundingText(HanjaConversion.MAX_SYLLABLES, 0, 0) ?: return null
+        val surrounding = connection()?.getSurroundingText(HanjaConversion.MAX_UTF16, 0, 0) ?: return null
         val a = minOf(surrounding.selectionStart, surrounding.selectionEnd)
         val b = maxOf(surrounding.selectionStart, surrounding.selectionEnd)
         if (surrounding.offset < 0 || a < 0 || b > surrounding.text.length) return null
@@ -48,8 +49,8 @@ class HanjaController(
 
     fun toggle() {
         if (active) { cancel(); return }
-        if (!allowed()) { hint("当前输入框不可转换汉字"); return }
-        val target = capture() ?: run { hint("请选择韩文，或将光标放在韩文后再转换"); return }
+        if (!allowed()) { hint("当前输入框不可使用韩汉转换"); return }
+        val target = capture() ?: run { hint("请选择韩文或汉字，或将光标放在文字后再转换"); return }
         val token = session()
         val request = ++revision
         anchor = target; match = null; targetSession = token
@@ -60,8 +61,8 @@ class HanjaController(
                 if (request != revision) return@publish
                 if (token != session() || !allowed()) { cancel(); return@publish }
                 if (capture() != target) { cancel(); return@publish }
-                if (result.isFailure) { cancel(); hint("汉字词典不可用，请稍后重试") }
-                else if (result.getOrNull() == null) { cancel(); hint("没有对应汉字，已保留韩文") }
+                if (result.isFailure) { cancel(); hint("韩汉词典不可用，请稍后重试") }
+                else if (result.getOrNull() == null) { cancel(); hint("没有对应${target.direction.outputLabel}，已保留原文") }
                 else { match = result.getOrNull(); changed() }
             }
         }
@@ -79,7 +80,7 @@ class HanjaController(
             cancel(); hint("转换目标已更新，请重新选择"); return
         }
         val ic = connection() ?: run { cancel(); return }
-        val replacement = original.suffix(result.reading)
+        val replacement = original.suffix(result.source)
         // Prevent callbacks caused by our own selection from consuming this request.
         cancel(notify = false)
         var accepted = false

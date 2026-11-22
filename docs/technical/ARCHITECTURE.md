@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.6.1 将转换方向放入不可变目标，纯 Kotlin 规则按码点识别韩文或汉字；worker 反查索引及构建期别名。继续复用原控制器的会话/请求/位置核对，服务只显示方向标签并经既有链路提交。不改变普通韩语主线程组字、其他引擎及线程协议。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
+
 0.6.0 新增独立 `HanjaController`（主线程目标/请求代数/候选）、纯 Kotlin `HanjaConversion` 及 worker 按需加载的 `HanjaRepository`。韩语普通组字和 composing 仍同步在主线程；词典加载失败只影响转换，不参与普通输入 ready。五笔扩充发生在构建阶段，运行时仍查同一个数据库，不新增运行时来源合并分支。完整边界见 [维护说明](LEXICON_AND_HANJA.md)。
 
 0.5.2 候选显示提取 `ExpandedCandidateList` 与纯 Kotlin `CandidatePages`，使用平台 ListView 回收行，无新库。UI 仅限制已开放的显示范围，数据快照、worker/FIFO、引擎和宿主提交保持；新编码移除旧列表并取消下一帧加载。普通条采用惰性宽度探测，见 [候选性能](CANDIDATE_PERFORMANCE.md)。

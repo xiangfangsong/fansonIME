@@ -7,6 +7,7 @@ import com.fanson.ime.engine.HanjaConversion
 import com.fanson.ime.engine.HanjaLexicon
 import java.io.File
 import java.security.MessageDigest
+import java.text.Normalizer
 import org.json.JSONObject
 
 /** Worker-confined, read-only. Resource failure is isolated from normal typing. */
@@ -41,6 +42,18 @@ class HanjaRepository(context: Context) : HanjaLexicon, AutoCloseable {
         return db.rawQuery("SELECT text FROM entries WHERE reading=? ORDER BY rank,text", arrayOf(reading)).use { cursor ->
             buildList { while (cursor.moveToNext()) add(Candidate(cursor.getString(0), reading)) }
         }
+    }
+    override fun reverse(text: String): List<Candidate> {
+        require(text.codePointCount(0, text.length) <= HanjaConversion.MAX_SYLLABLES && HanjaConversion.hanja(text))
+        val readings = linkedSetOf<String>()
+        // Exact spellings precede compatibility/simplified aliases. Both indexed
+        // queries retain every legal reading; identical outputs appear only once.
+        val spellings = linkedSetOf(text, Normalizer.normalize(text, Normalizer.Form.NFC))
+        for (sql in listOf("SELECT reading FROM entries WHERE text=? ORDER BY rank,reading",
+                           "SELECT reading FROM reverse_aliases WHERE alias=? ORDER BY rank,reading,text")) {
+            for (spelling in spellings) db.rawQuery(sql, arrayOf(spelling)).use { cursor -> while (cursor.moveToNext()) readings += cursor.getString(0) }
+        }
+        return readings.map { Candidate(it, text) }
     }
     override fun close() = db.close()
 }

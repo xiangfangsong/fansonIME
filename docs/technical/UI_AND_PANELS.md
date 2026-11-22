@@ -1,5 +1,7 @@
 # 界面与面板
 
+0.6.1 候选条按转换方向显示“汉字：原韩文”或“韩文：原汉字”；短按 한/漢 自动识别方向，多读音保留候选，支持现有展开列表。无匹配、混合选区或不支持宿主时保留原文；原引号长按保持。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
+
 0.6.0 韩语转换候选复用 `CandidateStrip` / `ExpandedCandidateList`，单独显示“汉字：原韩文”，当前音节仍由韩语引擎持有。候选未打开时保持原功能栏；转换待查询、选词、取消与失效后统一刷新。实现和宿主边界见 [维护说明](LEXICON_AND_HANJA.md)。
 
 0.5.3：退格连发 Runnable 在执行前及执行后都检查 `repeatAction === this`。`render()`、`renderBody()`、会话失效或 UP/CANCEL 取消后，即使取消发生于 deleteKey 内部，也不会在回调尾部重新排队。原 420ms 启动、85ms 间隔、Button 短按与无障碍点击路径保持；检查见 [0.5.3](../validation/VALIDATION-0.5.3.md)。

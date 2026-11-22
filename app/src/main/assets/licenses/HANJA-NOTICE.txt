@@ -10,3 +10,10 @@ FansonIME 修改：确定性 gzip 保留原始字节；筛选 1～16 个现代�
 未规范化兼容汉字，未进行简繁转换，不包含混合韩汉词或字母符号转换。
 原始/压缩 SHA-256、固定 revision 和来源 URL 见 resources.lock.json；
 源码保留 third_party/hanja/hanja.txt.gz，tools/prepare_hanja_data.py 可离线重建。
+
+2026-11-22（0.6.1）修改：保留上述正向记录，增加汉字反向索引。
+使用已锁定的 BYVoid/OpenCC STCharacters.txt、STPhrases.txt（Apache-2.0）
+反向关系和兼容汉字 NFC 规范化生成简体/统一字形查询别名，保留原词来源和歧义。
+OpenCC 固定版本及原始哈希见 resources.lock.json，完整许可及署名见随包
+OPENCC-LICENSE.txt、OPENCC-AUTHORS.txt。不复制 OpenCC 程序代码。
+别名容量与跳过情况见 third_party/hanja/reverse-coverage.json。

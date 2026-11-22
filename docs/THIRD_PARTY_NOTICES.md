@@ -1,5 +1,9 @@
 # 第三方数据与构建工具
 
+## 0.6.1 韩汉反查别名
+
+复用本仓库已锁定的 OpenCC `STCharacters.txt`、`STPhrases.txt`（Apache-2.0）关系，为 BSD-3-Clause 韩语词典生成简体及 NFC 兼容字形别名，没有引入 OpenCC 程序代码或新来源版本。保留原词及读音；不改变原 libhangul 词典许可。生成说明在 `third_party/hanja/NOTICE.txt`，APK 内同步 `HANJA-NOTICE.txt`，完整 OpenCC LICENSE/AUTHORS 继续随包分发。别名来源哈希和数量见 `third_party/hanja/reverse-coverage.json`；原锁记录不变。
+
 ## 0.6.0 五笔补充与韩语汉字数据
 
 - 五笔补充词汇及词频复用本项目已锁定的 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data)，revision `78aff0746503c0b9ab7f0a60e1cc8a7e38247c9c`，CC BY 4.0；仅使用数据，不复制其程序代码。保留原 Rime 单字取码及 LGPL-3.0 边界。筛选、编码、校准与合并修改说明见 `third_party/wubi/NOTICE.txt`，APK 内为 `WUBI-SUPPLEMENT-NOTICE.txt`，既有万象完整许可/署名继续随包。

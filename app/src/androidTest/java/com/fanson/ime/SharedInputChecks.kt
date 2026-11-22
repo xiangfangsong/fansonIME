@@ -189,7 +189,10 @@ object SharedInputChecks {
             val fixture = File(test.targetContext.cacheDir, "hanja-validation-0.6.0").apply { mkdirs() }
             val fixtureContext = object : ContextWrapper(test.targetContext) { override fun getNoBackupFilesDir() = fixture }
             HanjaRepository(fixtureContext).use { check(it.lookup("한자").any { c -> c.text == "漢字" }) }
-            fixture.listFiles()!!.single { it.extension == "db" }.writeText("synthetic damaged dictionary")
+            val checksum = test.targetContext.assets.open("data_info.json").bufferedReader().use {
+                org.json.JSONObject(it.readText()).getJSONObject("assets").getString("hanja.db")
+            }
+            File(fixture, "hanja-${checksum.take(12)}.db").writeText("synthetic damaged dictionary")
             HanjaRepository(fixtureContext).use { check(it.lookup("한자").any { c -> c.text == "漢字" }) }
             pass("hanja_existing_corrupt_copy_hash_checked_and_recovered_from_asset")
             val blocked = File(test.targetContext.cacheDir, "hanja-validation-blocked-0.6.0").apply { writeText("synthetic file") }

@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.6.1 新增 `python tools/test_hanja_aliases.py`，覆盖简体关系、多替代、词组优先、兼容字与溢出拒绝。`LexiconHanjaChecks` 增加双向往返、简体、多读音、兼容字、选区/扩展区和失效保护；`-Focus lexicon_hanja` 可定向执行，默认全套也纳入。资源校验检查实际反向索引计划、别名及审计。缓存损坏 fixture 按当前资源哈希选文件，兼容隔离模拟器保留旧版资源副本。实际执行见 [0.6.1 验证](../validation/VALIDATION-0.6.1.md)。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
+
 0.6.0 首轮使用 `-Focus lexicon_hanja` 定向验证；用户随后要求补充完整测试。默认完整套件纳入 `LexiconHanjaChecks` 与 `SharedInputChecks`：后者验证四种语言连续切换、词典冷加载切换、五笔/拼音批量连打、阻塞 worker 后切输入框、转换退出、实际密码/隐私字段、词典损坏恢复和失败重试，也可用 `-Focus shared_input` 单独排查。测试脚本实时输出状态并在结束时检查协议结果。构建期 `python tools/test_wubi_builder.py` 使用合成来源检查取码、多个来源合并/重复性、原记录保留、频率上限和哈希拒绝；资源校验逐条核对全部原 Rime 记录。隔离模拟器固定 `emulator-5580`，真机仍由用户验收。实际命令和各轮结果见 [0.6.0](../validation/VALIDATION-0.6.0.md)，扩词流程见 [维护说明](LEXICON_AND_HANJA.md)。
 
 同版专名大小写增量使用 `-Focus english_proper_names`，只运行新增 5 组候选选择、正常/null/未知偏移整词替换、手动全大写、原词空格和关闭拼写验证；完整输入专项纳入这 5 组。JVM 可只跑 EnglishInputTest、CompletionTest、EnglishEditorPositionTest，构建与 Lint 照常，不重复无关备份/面板回归。实际本轮执行单独记录于 [0.5.3 补记](../validation/VALIDATION-0.5.3.md#同版本补充常见英文专名大小写)。

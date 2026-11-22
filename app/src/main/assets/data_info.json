@@ -22,7 +22,7 @@
     "wubi_roots.json": "535d19f37bd135d3f01b3a3108dcc350557fc49221aa32356187e5897657aff1",
     "pronunciation.db": "73d9fe3744b72d96e23838c4189f6a014afb1fbf7ae3544cd8f17416ae4d622c",
     "pinyin.db": "93b742f7b2d43c92cb40ec3a3aab315a8126795b4598cccc905932b49f4fdefd",
-    "hanja.db": "aad9870897d1906b8e7eb76999a7150f853c145053d5e18bd6b0696f9e60cd00"
+    "hanja.db": "52493ad419abe75d0c4d27ff101a6d4b933079778685e071fc130cf16e6fd667"
   },
   "traditional_mappings": 53076,
   "english_words": 46717,
@@ -67,6 +67,10 @@
   "hanja": {
     "entries": 266569,
     "readings": 187286,
-    "max_syllables": 16
+    "max_syllables": 16,
+    "schema": 2,
+    "reverse_alias_entries": 167874,
+    "reverse_alias_limit": 64,
+    "reverse_alias_overflow_words": 0
   }
 }

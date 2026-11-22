@@ -51,6 +51,18 @@ with sqlite3.connect(f"file:{(ASSETS / 'hanja.db').as_posix()}?mode=ro", uri=Tru
     for reading, text in [('한국', '韓國'), ('한자', '漢字')]:
         assert hanja.execute('SELECT 1 FROM entries WHERE reading=? AND text=?', (reading, text)).fetchone()
     assert hanja.execute("SELECT text FROM entries WHERE reading='가' ORDER BY rank,text LIMIT 2").fetchall() == [('可',), ('家',)]
+    assert hanja.execute('PRAGMA user_version').fetchone()[0] == info['hanja']['schema'] == 2
+    assert hanja.execute('SELECT count(*) FROM reverse_aliases').fetchone()[0] == info['hanja']['reverse_alias_entries']
+    for text, reading in [('韩国', '한국'), ('汉字', '한자'), ('中国', '중국'), ('银行', '은행')]:
+        assert hanja.execute('SELECT 1 FROM reverse_aliases WHERE alias=? AND reading=?', (text, reading)).fetchone(), text
+    assert {'간', '건'} <= {r[0] for r in hanja.execute("SELECT reading FROM entries WHERE text='干' UNION SELECT reading FROM reverse_aliases WHERE alias='干'")}
+    for query, name in [('SELECT reading FROM entries WHERE text=? ORDER BY rank,reading', 'entries_reverse'),
+                        ('SELECT reading FROM reverse_aliases WHERE alias=? ORDER BY rank,reading,text', 'reverse_aliases_rank')]:
+        plan = ' '.join(str(row) for row in hanja.execute('EXPLAIN QUERY PLAN ' + query, ('韓國',)))
+        assert 'SEARCH' in plan and name in plan and 'TEMP B-TREE' not in plan, plan
+    audit = json.loads((ROOT / 'third_party/hanja/reverse-coverage.json').read_text(encoding='utf-8'))
+    assert audit['alias_entries'] == info['hanja']['reverse_alias_entries']
+    assert len(audit['overflow_words']) == info['hanja']['reverse_alias_overflow_words']
 for source, target in [('hanja/NOTICE.txt', 'HANJA-NOTICE.txt'), ('hanja/LIBHANGUL-HANJA-LICENSE.txt', 'LIBHANGUL-HANJA-LICENSE.txt'), ('wubi/NOTICE.txt', 'WUBI-SUPPLEMENT-NOTICE.txt')]:
     assert (ROOT / 'third_party' / source).read_bytes() == (ASSETS / 'licenses' / target).read_bytes()
 readings_db = sqlite3.connect(f"file:{(ASSETS / 'pronunciation.db').as_posix()}?mode=ro", uri=True)

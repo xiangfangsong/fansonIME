@@ -601,9 +601,9 @@ class FansonInputMethodService : InputMethodService() {
         toolbar?.visibility = if (showCandidates) View.GONE else View.VISIBLE
         candidateRow?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         val row = candidateRow ?: return
-        val composition = if (hanja.active) "汉字：${hanja.reading}" else if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
+        val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
         val noMatch = when { pinyin -> "无匹配，退格修正 / 回车上屏拼音"; chinese -> wubiEnterAction.noMatchHint; else -> "无匹配，回车提交字母" }
-        row.submit(displayedCandidates, expanded, if (hanja.active) "正在查询汉字，再按 한/漢 取消" else noMatch, composition, wubiKeyboard && showingReadings)
+        row.submit(displayedCandidates, expanded, if (hanja.active) "正在查询${hanja.outputLabel}，再按 한/漢 取消" else noMatch, composition, wubiKeyboard && showingReadings)
         updatePronunciationKey()
     }
 

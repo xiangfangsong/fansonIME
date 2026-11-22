@@ -98,6 +98,16 @@ object LexiconHanjaChecks {
             pass("wubi_expanded_resource_bounded_lookup_measurement")
         }
         HanjaRepository(test.targetContext).use { repository ->
+            for ((text, reading) in listOf("韓國" to "한국", "韩国" to "한국", "漢字" to "한자", "汉字" to "한자", "中国" to "중국", "银行" to "은행")) {
+                val results = repository.reverse(text)
+                check(results.any { it.text == reading } && results.all { it.code == text })
+                check(results.map { it.text }.distinct().size == results.size)
+            }
+            check(repository.reverse("女").map { it.text }.containsAll(listOf("녀", "여")))
+            check(repository.reverse("干").map { it.text }.containsAll(listOf("간", "건")))
+            check(repository.reverse("樂").map { it.text } == repository.reverse("樂").map { it.text })
+            check(repository.reverse("𠀀").isEmpty())
+            pass("hanja_reverse_dictionary_simplified_multireading_normalization")
             check(repository.lookup("한국").any { it.text == "韓國" })
             check(repository.lookup("한자").any { it.text == "漢字" })
             check(repository.lookup("가").take(2).map { it.text } == listOf("可", "家"))
@@ -150,6 +160,44 @@ object LexiconHanjaChecks {
         }
         fun type(keys: String) { main { keys.forEach { button(KoreanEngine.keyLabel(it).toString()).performClick() } }; settle() }
         try {
+            for ((source, reading, traditional) in listOf(
+                Triple("韓國", "한국", "韓國"), Triple("韩国", "한국", "韓國"),
+                Triple("汉字", "한자", "漢字"), Triple("中国", "중국", "中國"), Triple("银行", "은행", "銀行")
+            )) {
+                setup(); main { editor.setText(source); editor.setSelection(source.length) }; settle()
+                tap("한/漢"); await { candidates().any { it.text == reading } }
+                tap(reading); await { editor.text.toString() == reading && code().isEmpty() }
+                tap("한/漢"); await { candidates().any { it.text == traditional } }
+                tap(traditional); await { editor.text.toString() == traditional }
+            }
+            pass("hanja_reverse_ui_traditional_simplified_roundtrip")
+            setup(); main { editor.setText("😀 汉字 末"); editor.setSelection(3, 5) }; settle()
+            tap("한/漢"); await { candidates().any { it.text == "한자" } }
+            screenshot("hanja-reverse-0.6.1")
+            tap("한자"); await { editor.text.toString() == "😀 한자 末" && editor.selectionStart == 5 }
+            setup(); main { editor.setText("𠀀漢字"); editor.setSelection(4) }; settle()
+            tap("한/漢"); await { candidates().any { it.text == "한자" } }
+            tap("한자"); await { editor.text.toString() == "𠀀한자" }
+            pass("hanja_reverse_ui_selection_and_astral_suffix_offsets")
+            for (source in listOf("漢한", "漢\uFE00", "甲漢字")) {
+                setup(); main { editor.setText(source); editor.setSelection(0, source.length) }; settle()
+                tap("한/漢"); check(main { candidates().isEmpty() && editor.text.toString() == source })
+            }
+            pass("hanja_reverse_ui_mixed_variation_unknown_selection_preserved")
+            setup(); main { editor.setText("女"); editor.setSelection(1) }; settle()
+            tap("한/漢"); await { candidates().any { it.text == "여" } && candidates().any { it.text == "녀" } }
+            tap("여"); type("rk"); await { editor.text.toString() == "여가" }
+            pass("hanja_reverse_ui_multireading_and_continue_composing")
+            setup(); main { editor.setText("汉字"); editor.setSelection(2) }; settle()
+            tap("한/漢"); await { candidates().isNotEmpty() }
+            main { editor.setSelection(0) }; await { candidates().isEmpty() }
+            type("rk"); await { editor.text.toString() == "가汉字" }
+            pass("hanja_reverse_ui_cursor_move_invalidates_anchor")
+            for (position in listOf("null", "unknown")) {
+                setup(position); main { editor.setText("汉字"); editor.setSelection(2) }; settle()
+                tap("한/漢"); check(main { candidates().isEmpty() && editor.text.toString() == "汉字" })
+            }
+            pass("hanja_reverse_ui_unreliable_host_preserves_source")
             setup(); type("gksrnr")
             check(main { editor.text.toString() } == "한국")
             tap("한/漢"); await { candidates().any { it.text == "韓國" } }
