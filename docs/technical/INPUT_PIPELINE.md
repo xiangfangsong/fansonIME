@@ -1,5 +1,7 @@
 # 输入链路与引擎
 
+0.6.0 韩语汉字转换使用独立控制器管理临时候选，不将其放入 `KoreanEngine.candidates`。查询在 worker，普通韩语组字仍主线程同步。确认前核对 session、请求代数、原文/绝对选区，再结束 composing、选择目标并通过服务既有 `commitText` 替换；不先删后插、不自动重试。规则、取消及失败边界见 [维护说明](LEXICON_AND_HANJA.md)。五笔新词不改变引擎提交协议，但新增重码会影响四码唯一条件。
+
 0.5.3 在英文 onUpdateSelection 的实时位置核对后，增加未知预测的完整 composing 范围核对与锚点恢复；已知预测及真实移动/选区的原处理保持。退格连发在执行前后核对任务身份，重绘取消后不重新入队。详见 [英文维护](ENGLISH_INPUT.md)、[界面维护](UI_AND_PANELS.md) 与 [当前验证](../validation/VALIDATION-0.5.3.md)。
 
 基线见 [入口](README.md)。核心实现是 [`FansonInputMethodService.kt`](../../app/src/main/java/com/fanson/ime/ime/FansonInputMethodService.kt) 与 [`WubiEngine.kt`](../../app/src/main/java/com/fanson/ime/engine/WubiEngine.kt) 中的公共引擎契约。
@@ -11,7 +13,7 @@
 | `Candidate(text, code, exact, reading, custom, sourceText)` | 可提交文字、来源编码、精确标志、读音、自定义来源、转换前文字 | 上屏只用 `text`；编码和读音只用于显示、选择及规则判断 |
 | `EngineResult(commits, hint, composing, selections)` | 依次提交的字符串、提示、composing 和五笔选词来源元数据 | `composing=null` 表示本次不更新 composing；空字符串与 `null` 含义不同 |
 | `InputEngine.code` | 当前临时输入 | 五笔是字母编码，英文是原始单词，韩语是当前字母/音节，不要统一假设为拉丁字母 |
-| `InputEngine.candidates` | 引擎当前候选列表 | 服务复制快照供 UI 使用；韩语始终为空 |
+| `InputEngine.candidates` | 引擎当前候选列表 | 服务复制快照供 UI 使用；韩语普通组字始终为空，汉字转换另由控制器管理 |
 | `backspace(): Boolean` | 引擎是否消费了一次退格 | `true` 时不删宿主正文；`false` 才交给搜索字符串或宿主删除 |
 | `resolve()` | 在切换动作前确认当前输入 | 不凭空添加空格；五笔无匹配时保留编码 |
 | `reset()` | 丢弃引擎临时状态 | 不等于提交正文；也不直接调用宿主 `finishComposingText()` |
@@ -118,7 +120,7 @@ ekfr → 닭；ekfrk → 已提交 달 + composing 가
 
 历史栈只记录当前音节的实际按键状态；在音节边界清空，因此退格不会重新打开已确认的前一个音节。复合字母逐键回退，但 Shift 一次直接输入的字母不会虚构出未按过的中间状态。
 
-韩语没有候选，空格/标点/语言与面板切换先确认音节。回车即使有音节，也在本次确认后继续换行或执行编辑器动作，与五笔、英文不同。
+韩语普通组字没有候选；汉字转换候选独立。空格/标点/语言与面板切换先取消转换并确认音节。回车即使有音节，也在本次确认后继续换行或执行编辑器动作，与五笔、英文不同。
 
 ## 光标、回车与删除
 

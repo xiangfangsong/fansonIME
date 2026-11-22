@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.6.0 新增独立 `HanjaController`（主线程目标/请求代数/候选）、纯 Kotlin `HanjaConversion` 及 worker 按需加载的 `HanjaRepository`。韩语普通组字和 composing 仍同步在主线程；词典加载失败只影响转换，不参与普通输入 ready。五笔扩充发生在构建阶段，运行时仍查同一个数据库，不新增运行时来源合并分支。完整边界见 [维护说明](LEXICON_AND_HANJA.md)。
+
 0.5.2 候选显示提取 `ExpandedCandidateList` 与纯 Kotlin `CandidatePages`，使用平台 ListView 回收行，无新库。UI 仅限制已开放的显示范围，数据快照、worker/FIFO、引擎和宿主提交保持；新编码移除旧列表并取消下一帧加载。普通条采用惰性宽度探测，见 [候选性能](CANDIDATE_PERFORMANCE.md)。
 
 0.5.1 新增 `PersonalBackup`/`PersonalBackupJson` 和设置页 `BackupController`。文件 I/O 使用独立后台队列，导入与词频快照沿用共享磁盘队列；无新模块、依赖、权限、schema 或宿主输入协议。词频还原提升代数并短暂拒绝反馈，事务后更新模型，不持模型锁做 I/O；见 [个人备份](PERSONAL_BACKUP.md)。

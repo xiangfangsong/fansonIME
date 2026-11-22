@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "wanxiang-common",
+      "path": "pinyin/wanxiang/jichu.dict.yaml.gz",
+      "format": "wanxiang",
+      "max_words": 250000,
+      "max_characters": 8
+    }
+  ],
+  "character_codes": {}
+}

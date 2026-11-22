@@ -1,5 +1,7 @@
 # 界面与面板
 
+0.6.0 韩语转换候选复用 `CandidateStrip` / `ExpandedCandidateList`，单独显示“汉字：原韩文”，当前音节仍由韩语引擎持有。候选未打开时保持原功能栏；转换待查询、选词、取消与失效后统一刷新。实现和宿主边界见 [维护说明](LEXICON_AND_HANJA.md)。
+
 0.5.3：退格连发 Runnable 在执行前及执行后都检查 `repeatAction === this`。`render()`、`renderBody()`、会话失效或 UP/CANCEL 取消后，即使取消发生于 deleteKey 内部，也不会在回调尾部重新排队。原 420ms 启动、85ms 间隔、Button 短按与无障碍点击路径保持；检查见 [0.5.3](../validation/VALIDATION-0.5.3.md)。
 
 0.5.2 普通候选条只探测前部宽度并复用可见按钮；展开由独立 `ExpandedCandidateList` 使用平台 ListView 回收行，`CandidatePages` 每批开放 40 项。完整候选和原选择链路保持；详见 [候选性能与图标](CANDIDATE_PERFORMANCE.md)。
@@ -66,7 +68,7 @@ val showCandidates = inputPanel && currentCode.isNotEmpty() && !password &&
 
 | 面板 | 输入路径与局部状态 |
 | --- | --- |
-| 主键盘 | 字母进入当前引擎，数字行调用 `punct()`；简繁只用于五笔，拼写只用于英文；韩语“한/漢”短按未开放，数字行开启时允许引号长按 |
+| 主键盘 | 字母进入当前引擎，数字行调用 `punct()`；简繁只用于五笔，拼写只用于英文；韩语“한/漢”短按打开/取消汉字候选，数字行开启时保留引号长按；见 [转换维护](LEXICON_AND_HANJA.md) |
 | 数字 | 数字/运算符/下划线通过 `punct()`；返回不改语言，布局独立于主键盘数字行 |
 | 符号 | 每次创建默认“常用”；分类条保留实例，切类只替换固定顺序网格，完整字符串经 `insertSymbol()` 复用 `punct()`；默认提交后回主键盘，可在设置关闭 |
 | emoji 浏览 | 根据类别/搜索/字形过滤后取页面；点击完整序列直接插入宿主 |

@@ -1,5 +1,7 @@
 # 文档导航
 
+0.6.0 五笔常用词与韩语汉字转换：[实现及扩展维护](technical/LEXICON_AND_HANJA.md)、[技术方案](technical/proposals/2026-11-22-lexicon-and-hanja.md)、[实际验证](validation/VALIDATION-0.6.0.md)。真机待用户验收。
+
 当前开发版 **0.5.3 / 25** 修复长按退格删空后持续删除，以及宿主周边位置不可用时英文补全遗漏首字母；英文候选新增 English、England 等常见专名的规范大小写。新增对应回归及真实光标/选区检查；实际验证和未验证项见 [0.5.3 验证](validation/VALIDATION-0.5.3.md)。用户已反馈问题修复并授权提交本轮改动，未授权推送。
 
 新增[静态官网维护](technical/OFFICIAL_WEB.md)与[本地预览入口](../official_web/index.html)：六个原生 HTML 页面，未部署，待用户审阅；[实际检查及浏览器验证限制](validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。

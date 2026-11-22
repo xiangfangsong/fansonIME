@@ -38,6 +38,10 @@ import java.io.File
 /** Run only on a disposable emulator. No existing user clip is read or retained. */
 class SmokeInstrumentation : Instrumentation() {
     private val passed = mutableListOf<String>()
+    private var sharedInputOnly = false
+    private var includeSharedInput = false
+    private var lexiconHanjaOnly = false
+    private var includeLexiconHanja = false
     private var shortcutsOnly = false
     private var pinyinOnly = false
     private var backupOnly = false
@@ -46,6 +50,10 @@ class SmokeInstrumentation : Instrumentation() {
     private var inputTailOnly = false
     private var properNamesOnly = false
     override fun onCreate(arguments: Bundle?) {
+        sharedInputOnly = arguments?.getString("focus") == "shared_input"
+        includeSharedInput = sharedInputOnly || arguments?.getString("focus") == null
+        lexiconHanjaOnly = arguments?.getString("focus") == "lexicon_hanja"
+        includeLexiconHanja = lexiconHanjaOnly || arguments?.getString("focus") == null
         shortcutsOnly = arguments?.getString("focus") == "keyboard_shortcuts"
         pinyinOnly = arguments?.getString("focus") == "pinyin"
         backupOnly = arguments?.getString("focus") == "backup"
@@ -57,6 +65,20 @@ class SmokeInstrumentation : Instrumentation() {
     }
     override fun onStart() {
         try {
+            if (includeSharedInput) {
+                passed += SharedInputChecks.run(this)
+                if (sharedInputOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
+            if (includeLexiconHanja) {
+                passed += LexiconHanjaChecks.run(this)
+                if (lexiconHanjaOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
             if (properNamesOnly) {
                 passed += InputRegressionChecks.run(this, properNamesOnly = true)
                 finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
@@ -405,7 +427,7 @@ class SmokeInstrumentation : Instrumentation() {
                     check(button.text.toString() == com.fanson.ime.engine.KoreanEngine.keyLabel(key).toString())
                     check(!button.isLongClickable)
                 }
-                check(findButtonOnMain("한/漢（暂未开放）").stateDescription == "长按输入\"")
+                check(findButtonOnMain("한/漢").stateDescription == "长按输入\"")
                 check(findButtonOnMain("␣ 한국어").contentDescription == "空格")
                 check(windows().filterIsInstance<Button>().none { visible(it) && it.contentDescription == "Z / 查读音" })
             }
@@ -1634,12 +1656,12 @@ class SmokeInstrumentation : Instrumentation() {
                 row(enabled)
                 for (language in listOf(InputLanguage.ENGLISH, InputLanguage.KOREAN)) {
                     chooseLanguage(language); clear()
-                    fun functionKey(): Button = if (language == InputLanguage.KOREAN) findButton("한/漢（暂未开放）")!!
+                    fun functionKey(): Button = if (language == InputLanguage.KOREAN) findButton("한/漢")!!
                         else findButton("自动拼写已开启") ?: findButton("自动拼写已关闭")!!
                     val description = functionKey().contentDescription.toString()
                     val key = functionKey()
                     runOnMainSync {
-                        check(key.isEnabled == (enabled || language == InputLanguage.ENGLISH))
+                        check(key.isEnabled)
                         check(key.isLongClickable == enabled)
                         if (enabled) {
                             check(key is com.fanson.ime.keyboard.CornerHintButton && key.cornerHint == "\"")

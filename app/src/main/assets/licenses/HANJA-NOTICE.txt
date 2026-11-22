@@ -1,0 +1,12 @@
+FansonIME 韩语汉字词典（2026-11-22）
+
+来源：https://github.com/libhangul/libhangul/blob/23d2cd9d10d516d523d60c562dbcc7ea08139a09/data/hanja/hanja.txt
+Copyright (c) 2005,2006 Choe Hwanjin. All rights reserved.
+词典文件单独采用 BSD-3-Clause；完整声明见 LIBHANGUL-HANJA-LICENSE.txt。
+不包含 libhangul 的程序代码，不使用其独立频率表。
+
+FansonIME 修改：确定性 gzip 保留原始字节；筛选 1～16 个现代韩文音节
+及纯汉字结果，去重、保留上游候选顺序，转换成只读 SQLite 并建立索引。
+未规范化兼容汉字，未进行简繁转换，不包含混合韩汉词或字母符号转换。
+原始/压缩 SHA-256、固定 revision 和来源 URL 见 resources.lock.json；
+源码保留 third_party/hanja/hanja.txt.gz，tools/prepare_hanja_data.py 可离线重建。

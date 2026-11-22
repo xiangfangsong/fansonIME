@@ -1,0 +1,16 @@
+FansonIME 五笔常用词补充（2026-11-22）
+
+原 Rime wubi86 记录、编码、权重与作者声明保留；完整取码及其派生编码
+继续遵循 Rime 码表的 LGPL-3.0，随包保留 RIME-AUTHORS、LGPL 与 GPL。
+补充词汇及原始词频取自已锁定的 amzxyz/rime-wanxiang-data 基础词表，
+作者 amzxyz，CC BY 4.0：https://github.com/amzxyz/rime-wanxiang-data
+固定 revision、URL、原始及压缩哈希见 resources.lock.json 的 pinyin/wanxiang 条目。
+CC BY 4.0 全文及上游边界/第三方说明见 PINYIN-CC-BY-4.0.txt、
+PINYIN-LICENSE-SCOPE.md、PINYIN-UPSTREAM-NOTICE.md。
+
+FansonIME 修改：筛选至多 250,000 个 2～8 字高频词；原词保持不动；
+按五笔86完整取码生成四码，跳过缺码和歧义，按共同词汇校准词频；
+合并为 SQLite 并建立索引。未复制万象程序代码。
+源码中的 tools/wubi_sources.json 配置来源与人工取码，tools/wubi_builder.py
+及 tools/prepare_data.py 可离线重建，third_party/wubi/coverage.json 保留审计。
+本说明不替代各来源的完整许可，也不将第三方数据改为项目 Apache-2.0。

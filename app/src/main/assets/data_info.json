@@ -1,5 +1,5 @@
 {
-  "wubi_entries": 136239,
+  "wubi_entries": 355727,
   "emoji_sequences": 3781,
   "revisions": {
     "rime/rime-wubi": "152a0d3f3efe40cae216d1e3b338242446848d07",
@@ -10,17 +10,19 @@
     "mozillazg/pinyin-data": "fe29ad32bdf352b31a02b9936e537f575432e9a6",
     "mozillazg/phrase-pinyin-data": "4afa3226ce53c9138b939e83c3bb294dbe0da511",
     "amzxyz/rime-wanxiang-data": "78aff0746503c0b9ab7f0a60e1cc8a7e38247c9c",
-    "thunlp/THUOCL": "a30ce79d895d01ab5132a5c74c29703ff7efb4cc"
+    "thunlp/THUOCL": "a30ce79d895d01ab5132a5c74c29703ff7efb4cc",
+    "libhangul/libhangul": "23d2cd9d10d516d523d60c562dbcc7ea08139a09"
   },
   "assets": {
-    "wubi86.db": "a42d340cb0e456ba96a348606778da443743abee13b536f80cd19af827925894",
+    "wubi86.db": "df36de3f6c662868c040dbcfccd022bd5cfedb8da687d1f6d6e8e1e9fbc0aa0e",
     "emoji.json": "fe89ec8a404f80d8ba56df6b723db89aeddddea4aa6fcdf338b6a624ef6058cc",
     "traditional.tsv": "8e128e24cc56ae9bd1b72f1d43efd31a7128837e7c4a4c4fecb2ee92d9438147",
     "english.txt": "b4944ce250fb8e217308cb12cd840be1d519b437d08e2482cfa7989c80de532d",
     "fonts/fanson_wubi_roots.ttf": "388952c039e15dcc57e807c08110e2276c62de798bc0dca8c57362e68784276a",
     "wubi_roots.json": "535d19f37bd135d3f01b3a3108dcc350557fc49221aa32356187e5897657aff1",
     "pronunciation.db": "73d9fe3744b72d96e23838c4189f6a014afb1fbf7ae3544cd8f17416ae4d622c",
-    "pinyin.db": "93b742f7b2d43c92cb40ec3a3aab315a8126795b4598cccc905932b49f4fdefd"
+    "pinyin.db": "93b742f7b2d43c92cb40ec3a3aab315a8126795b4598cccc905932b49f4fdefd",
+    "hanja.db": "aad9870897d1906b8e7eb76999a7150f853c145053d5e18bd6b0696f9e60cd00"
   },
   "traditional_mappings": 53076,
   "english_words": 46717,
@@ -56,5 +58,15 @@
     "word_entry_limit": 250000,
     "max_word_characters": 8,
     "completion_rows": 64895
+  },
+  "wubi_supplement": {
+    "base_entries": 136239,
+    "added_entries": 219488,
+    "source_config_sha256": "45bf3ab33361bf899a7589c8ec41d6330e7b5b50b0c3e10acc1b014a21fc7159"
+  },
+  "hanja": {
+    "entries": 266569,
+    "readings": 187286,
+    "max_syllables": 16
   }
 }

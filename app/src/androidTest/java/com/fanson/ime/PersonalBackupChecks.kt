@@ -177,11 +177,19 @@ object PersonalBackupChecks {
         check(picker)
         check(test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
         val backDeadline = SystemClock.uptimeMillis() + 10_000
-        while (test.uiAutomation.rootInActiveWindow?.packageName?.toString()?.contains("documentsui") == true && SystemClock.uptimeMillis() < backDeadline) {
-            SystemClock.sleep(300)
-            test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        var returned = false
+        while (SystemClock.uptimeMillis() < backDeadline) {
+            var focused = false
+            test.runOnMainSync { focused = activity.hasWindowFocus() && !activity.isFinishing }
+            if (focused && test.uiAutomation.rootInActiveWindow?.packageName?.toString() == test.targetContext.packageName) {
+                returned = true
+                break
+            }
+            // DocumentsUI's accessibility root can lag behind the resumed app.
+            // Repeated Back events during that gap can finish MainActivity too.
+            SystemClock.sleep(50)
         }
-        check(test.uiAutomation.rootInActiveWindow?.packageName?.toString() == test.targetContext.packageName)
+        check(returned) { "Document picker cancellation did not return focus to the test activity" }
         passed += "backup_real_system_document_picker_opens_and_cancels_without_permissions"
 
         val resolver = test.targetContext.contentResolver

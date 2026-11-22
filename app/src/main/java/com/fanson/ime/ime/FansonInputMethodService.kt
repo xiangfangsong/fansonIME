@@ -20,6 +20,7 @@ import com.fanson.ime.data.LocalStore
 import com.fanson.ime.data.WubiRepository
 import com.fanson.ime.data.PronunciationRepository
 import com.fanson.ime.data.PinyinRepository
+import com.fanson.ime.data.HanjaRepository
 import com.fanson.ime.data.WubiFrequencyStore
 import com.fanson.ime.engine.FrequencyPermit
 import com.fanson.ime.emoji.Emoji
@@ -127,6 +128,21 @@ class FansonInputMethodService : InputMethodService() {
     private var clipPreview: TextView? = null
     private var lastVibration = 0L
     private var repeatAction: Runnable? = null
+    private var hanjaRepository: HanjaRepository? = null // worker-confined, loaded on demand
+    private val hanja by lazy {
+        HanjaController(
+            { currentInputConnection }, worker, { action -> main.post(action) }, { session.get() },
+            { ready && !destroyed && korean && !password && !emojiSearching && panel == "keyboard" },
+            { hanjaRepository ?: HanjaRepository(this).also { hanjaRepository = it } },
+            {
+                val finished = currentInputConnection?.finishComposingText() == true
+                if (finished) { koreanEngine.reset(); currentCode = ""; candidateSnapshot = emptyList() }
+                finished
+            }, ::commitText,
+            { expanded = false; renderCandidates(); renderBody() }, ::hint
+        )
+    }
+    private val displayedCandidates get() = if (hanja.active) hanja.candidates else candidateSnapshot
 
     override fun onCreate() {
         super.onCreate()
@@ -212,6 +228,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun invalidateSession() {
+        hanja.cancel(notify = false)
         rootCard?.dismiss()
         languagePopup?.dismiss()
         session.incrementAndGet()
@@ -275,6 +292,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun enqueue(operation: (InputEngine) -> EngineResult, after: (() -> Unit)? = null, onCommitted: (() -> Unit)? = null) {
         if (destroyed) return
+        hanja.cancel()
         if (!ready) { hint(if (loadFailed) "离线数据加载失败，请重新打开输入法" else "正在准备离线码表"); return }
         val token = session.get()
         val search = emojiSearching
@@ -394,6 +412,7 @@ class FansonInputMethodService : InputMethodService() {
     }
     private fun space() { rootCard?.dismiss(); languagePopup?.dismiss(); vibrate(); enqueue({ it.space() }); if (english && (!spelling || password)) englishBoundary() }
     private fun deleteKey() {
+        hanja.cancel()
         rootCard?.dismiss()
         languagePopup?.dismiss()
         vibrate()
@@ -452,6 +471,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun enter() {
+        hanja.cancel()
         rootCard?.dismiss()
         languagePopup?.dismiss()
         if (destroyed || !ready) return
@@ -492,6 +512,7 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        hanja.validate()
         if (english) {
             if (englishPosition.matches(newSelStart, newSelEnd) &&
                 (currentCode.isEmpty() || (newSelStart == candidatesEnd && newSelEnd == candidatesEnd))) return
@@ -576,13 +597,13 @@ class FansonInputMethodService : InputMethodService() {
             }
         }
         val inputPanel = panel == "keyboard" || (panel == "emoji" && emojiSearching)
-        val showCandidates = inputPanel && currentCode.isNotEmpty() && !password && (chinese || (english && spelling))
+        val showCandidates = inputPanel && !password && (hanja.active || (currentCode.isNotEmpty() && (chinese || (english && spelling))))
         toolbar?.visibility = if (showCandidates) View.GONE else View.VISIBLE
         candidateRow?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         val row = candidateRow ?: return
-        val composition = if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
+        val composition = if (hanja.active) "汉字：${hanja.reading}" else if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
         val noMatch = when { pinyin -> "无匹配，退格修正 / 回车上屏拼音"; chinese -> wubiEnterAction.noMatchHint; else -> "无匹配，回车提交字母" }
-        row.submit(candidateSnapshot, expanded, noMatch, composition, wubiKeyboard && showingReadings)
+        row.submit(displayedCandidates, expanded, if (hanja.active) "正在查询汉字，再按 한/漢 取消" else noMatch, composition, wubiKeyboard && showingReadings)
         updatePronunciationKey()
     }
 
@@ -609,6 +630,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun select(candidate: Candidate) {
         vibrate()
+        if (hanja.active) { hanja.select(candidate); return }
         enqueue({ e ->
             val index = e.candidates.indexOfFirst { it.text == candidate.text && it.code == candidate.code }
             if (index < 0) EngineResult(hint = "候选已更新，请重新选择") else e.select(index)
@@ -621,7 +643,7 @@ class FansonInputMethodService : InputMethodService() {
         rememberEmojiCategoryPosition()
         val container = body ?: return
         container.removeAllViews()
-        if (expanded && candidateSnapshot.isNotEmpty()) { renderExpanded(container); return }
+        if (expanded && displayedCandidates.isNotEmpty()) { renderExpanded(container); return }
         when (panel) {
             "clipboard" -> renderClipboard(container)
             "emoji" -> renderEmoji(container)
@@ -770,10 +792,10 @@ class FansonInputMethodService : InputMethodService() {
         val bottom = ui.row()
         ui.addWeighted(bottom, ui.button("123") { switchPanel("numbers") }, 1.1f, keyHeight)
         val languageKey = if (korean) (if (showNumberRow) ui.cornerHintButton("한/漢", "\"") { text ->
-            if (text == "\"") keyboardPunctuation(text)
-        } else ui.button("한/漢") {}).apply {
-            isEnabled = showNumberRow; alpha = .55f
-            contentDescription = "한/漢（暂未开放）"
+            if (text == "\"") keyboardPunctuation(text) else hanja.toggle()
+        } else ui.button("한/漢") { hanja.toggle() }).apply {
+            isEnabled = ready && (!password || showNumberRow)
+            contentDescription = "한/漢"
         } else if (chinese) ui.cornerHintButton(if (traditional && !emojiSearching) "繁" else "简", KeyboardShortcuts.QUOTE_PAIR) { text ->
             if (text == KeyboardShortcuts.QUOTE_PAIR) keyboardPunctuation(text)
             else if (emojiSearching) hint("表情搜索使用简体关键词")
@@ -867,7 +889,7 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderExpanded(container: LinearLayout) {
-        container.addView(ExpandedCandidateList(ui, candidateSnapshot, chinese && showingReadings, ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
+        container.addView(ExpandedCandidateList(ui, displayedCandidates, chinese && showingReadings, ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
         container.addView(ui.button("返回键盘") { setCandidatesExpanded(false) }, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
@@ -1074,7 +1096,7 @@ class FansonInputMethodService : InputMethodService() {
         // The platform's onDestroy invokes onFinishInput. Keep the worker open
         // until those callbacks have finished, and reject further UI work.
         super.onDestroy()
-        worker.execute { repository?.close(); pinyinRepository?.close(); pronunciation?.close(); store.close() }
+        worker.execute { repository?.close(); pinyinRepository?.close(); pronunciation?.close(); hanjaRepository?.close(); store.close() }
         worker.shutdown()
         main.removeCallbacksAndMessages(null)
     }

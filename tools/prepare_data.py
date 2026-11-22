@@ -10,6 +10,7 @@ import sqlite3
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from wubi_builder import supplement
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / "third_party"
@@ -58,7 +59,8 @@ def prepare():
             path.write_bytes(download(source["url"]))
         assert hashlib.sha256(path.read_bytes()).hexdigest() == source["sha256"], name
 
-    db_path = ASSETS / "wubi86.db"
+    target_path = ASSETS / "wubi86.db"
+    db_path = ASSETS / "wubi86.tmp"
     if db_path.exists():
         db_path.unlink()
     db = sqlite3.connect(db_path)
@@ -78,6 +80,12 @@ def prepare():
         weight = int(fields[2]) if len(fields) > 2 and fields[2].isdigit() else 0
         stem = fields[3] if len(fields) > 3 else ""
         rows.append((code, text, weight, stem))
+    # The source table is immutable; supplements are configured and audited
+    # separately so future vocabulary updates do not change runtime queries.
+    rows, wubi_audit = supplement(ROOT, lock, rows)
+    audit_path = VENDOR / 'wubi/coverage.json'
+    audit_path.parent.mkdir(exist_ok=True)
+    audit_path.write_text(json.dumps(wubi_audit, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     db.executemany("INSERT OR IGNORE INTO entries VALUES(?,?,?,?)", rows)
     db.execute("CREATE INDEX entries_order ON entries(code,weight DESC,text)")
     db.execute("PRAGMA user_version=1")
@@ -88,6 +96,7 @@ def prepare():
     count = db.execute("SELECT count(*) FROM entries").fetchone()[0]
     assert count > 50000
     db.close()
+    db_path.replace(target_path)
 
     annotations = {}
     for name in ("annotations-zh.xml", "annotations-derived-zh.xml"):
@@ -118,9 +127,12 @@ def prepare():
     licenses.mkdir(exist_ok=True)
     for name in ("RIME-LGPL-3.0.txt", "RIME-AUTHORS.txt", "GPL-3.0.txt", "UNICODE-LICENSE.txt"):
         (licenses / name).write_bytes((VENDOR / name).read_bytes())
+    (licenses / 'WUBI-SUPPLEMENT-NOTICE.txt').write_bytes((VENDOR / 'wubi/NOTICE.txt').read_bytes())
     info_path = ASSETS / "data_info.json"
     metadata = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
     metadata.update({"wubi_entries": count, "emoji_sequences": len(emojis), "revisions": lock["revisions"]})
+    metadata['wubi_supplement'] = {'base_entries': wubi_audit['base_entries'], 'added_entries': wubi_audit['added_entries'],
+                                   'source_config_sha256': wubi_audit['source_config_sha256']}
     metadata.setdefault("assets", {}).update({name: hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() for name in ("wubi86.db", "emoji.json")})
     (ASSETS / "data_info.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(metadata, ensure_ascii=False), flush=True)

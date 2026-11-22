@@ -19,6 +19,40 @@ for code, text in {"a": "工", "b": "了", "c": "以", "d": "在", "e": "有", "
     assert db.execute("SELECT text FROM entries WHERE code=? ORDER BY weight DESC,text LIMIT 1", (code,)).fetchone()[0] == text, code
 assert not db.execute("SELECT code FROM entries WHERE length(code)>4 OR code GLOB '*[^a-y]*' LIMIT 1").fetchall()
 db.close()
+wubi_audit = json.loads((ROOT / 'third_party/wubi/coverage.json').read_text(encoding='utf-8'))
+assert wubi_audit['base_entries'] + wubi_audit['added_entries'] == info['wubi_entries']
+assert hashlib.sha256((ROOT / 'tools/wubi_sources.json').read_bytes()).hexdigest() == info['wubi_supplement']['source_config_sha256'] == wubi_audit['source_config_sha256']
+assert all(len(code) == 4 for code in wubi_audit['changed_first_candidates'])
+with sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=True) as wubi:
+    # The runtime exact query returns at most 200 rows. Vocabulary growth must
+    # not silently make full-code entries unreachable behind that boundary.
+    assert not wubi.execute('SELECT code FROM entries WHERE length(code)=4 GROUP BY code HAVING count(*)>200 LIMIT 1').fetchall(), 'Four-key vocabulary exceeds the runtime candidate limit'
+    for code, text in {'tmwy': '微信', 'mprd': '迪拜', 'fwpg': '支付宝', 'ymqr': '高铁', 'watc': '人工智能'}.items():
+        assert wubi.execute('SELECT 1 FROM entries WHERE code=? AND text=?', (code, text)).fetchone(), code
+    assert wubi.execute("SELECT text FROM entries WHERE code='tmwy' ORDER BY weight DESC,text LIMIT 1").fetchone()[0] == '微信'
+    # Every original row is retained, including its exact weight and stem.
+    in_data = False
+    for line in (ROOT / 'third_party/wubi86.dict.yaml').read_text(encoding='utf-8-sig').splitlines():
+        if line.strip() == '...':
+            in_data = True
+            continue
+        if not in_data or not line or line.startswith('#'):
+            continue
+        fields = line.split('\t')
+        if len(fields) < 2 or not 1 <= len(fields[1]) <= 4 or any(c not in 'abcdefghijklmnopqrstuvwxy' for c in fields[1]):
+            continue
+        text, code = fields[:2]
+        weight = int(fields[2]) if len(fields) > 2 and fields[2].isdigit() else 0
+        stem = fields[3] if len(fields) > 3 else ''
+        assert wubi.execute('SELECT weight,stem FROM entries WHERE code=? AND text=?', (code, text)).fetchone() == (weight, stem)
+with sqlite3.connect(f"file:{(ASSETS / 'hanja.db').as_posix()}?mode=ro", uri=True) as hanja:
+    assert hanja.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+    assert hanja.execute('SELECT count(*) FROM entries').fetchone()[0] == info['hanja']['entries']
+    for reading, text in [('한국', '韓國'), ('한자', '漢字')]:
+        assert hanja.execute('SELECT 1 FROM entries WHERE reading=? AND text=?', (reading, text)).fetchone()
+    assert hanja.execute("SELECT text FROM entries WHERE reading='가' ORDER BY rank,text LIMIT 2").fetchall() == [('可',), ('家',)]
+for source, target in [('hanja/NOTICE.txt', 'HANJA-NOTICE.txt'), ('hanja/LIBHANGUL-HANJA-LICENSE.txt', 'LIBHANGUL-HANJA-LICENSE.txt'), ('wubi/NOTICE.txt', 'WUBI-SUPPLEMENT-NOTICE.txt')]:
+    assert (ROOT / 'third_party' / source).read_bytes() == (ASSETS / 'licenses' / target).read_bytes()
 readings_db = sqlite3.connect(f"file:{(ASSETS / 'pronunciation.db').as_posix()}?mode=ro", uri=True)
 assert readings_db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
 assert readings_db.execute('SELECT count(*) FROM readings').fetchone()[0] == info['pronunciation']['characters'] + info['pronunciation']['phrases']

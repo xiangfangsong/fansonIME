@@ -1,4 +1,4 @@
-param([string]$Serial = 'emulator-5580', [ValidateSet('all', 'keyboard_shortcuts', 'pinyin', 'backup', 'candidates', 'input_regressions', 'input_tail', 'english_proper_names')][string]$Focus = 'all')
+param([string]$Serial = 'emulator-5580', [ValidateSet('all', 'keyboard_shortcuts', 'pinyin', 'backup', 'candidates', 'input_regressions', 'input_tail', 'english_proper_names', 'lexicon_hanja', 'shared_input')][string]$Focus = 'all')
 $ErrorActionPreference = 'Stop'
 # Never use a physical phone, and never pick a device implicitly.
 if ($Serial -notmatch '^emulator-\d+$') { throw 'This smoke test is restricted to emulators.' }
@@ -21,8 +21,7 @@ Invoke-Adb -AdbArgs @('shell', 'ime', 'set', 'com.fanson.ime/.ime.FansonInputMet
 $instrumentArgs = @('shell', 'am', 'instrument', '-w')
 if ($Focus -ne 'all') { $instrumentArgs += @('-e', 'focus', $Focus) }
 $instrumentArgs += 'com.fanson.ime.test/com.fanson.ime.SmokeInstrumentation'
-$result = & adb -s $Serial @instrumentArgs
-$result | Write-Output
+& adb -s $Serial @instrumentArgs | Tee-Object -Variable result
 if ($LASTEXITCODE -ne 0 -or ($result -join "`n") -notmatch 'INSTRUMENTATION_CODE: -1' -or ($result -join "`n") -match 'failure=') {
     throw 'Emulator smoke tests failed.'
 }

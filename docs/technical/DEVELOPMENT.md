@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.6.0 首轮使用 `-Focus lexicon_hanja` 定向验证；用户随后要求补充完整测试。默认完整套件纳入 `LexiconHanjaChecks` 与 `SharedInputChecks`：后者验证四种语言连续切换、词典冷加载切换、五笔/拼音批量连打、阻塞 worker 后切输入框、转换退出、实际密码/隐私字段、词典损坏恢复和失败重试，也可用 `-Focus shared_input` 单独排查。测试脚本实时输出状态并在结束时检查协议结果。构建期 `python tools/test_wubi_builder.py` 使用合成来源检查取码、多个来源合并/重复性、原记录保留、频率上限和哈希拒绝；资源校验逐条核对全部原 Rime 记录。隔离模拟器固定 `emulator-5580`，真机仍由用户验收。实际命令和各轮结果见 [0.6.0](../validation/VALIDATION-0.6.0.md)，扩词流程见 [维护说明](LEXICON_AND_HANJA.md)。
+
 同版专名大小写增量使用 `-Focus english_proper_names`，只运行新增 5 组候选选择、正常/null/未知偏移整词替换、手动全大写、原词空格和关闭拼写验证；完整输入专项纳入这 5 组。JVM 可只跑 EnglishInputTest、CompletionTest、EnglishEditorPositionTest，构建与 Lint 照常，不重复无关备份/面板回归。实际本轮执行单独记录于 [0.5.3 补记](../validation/VALIDATION-0.5.3.md#同版本补充常见英文专名大小写)。
 
 0.5.3 新增 `InputRegressionChecks`，使用合成 EditText 和 InputConnectionWrapper 验证长按删空后松手、新输入保留、短按一次、非空连删 CANCEL，以及正常/null/offset=-1 宿主的首字母、整词确认、真实光标移动和选区替换。专项命令 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus input_regressions`，完整回归也包含这些检查。`EnglishEditorPositionTest` 新增未知锚点及导航/旧范围拒绝测试；实际执行见 [0.5.3](../validation/VALIDATION-0.5.3.md)。
@@ -68,7 +70,7 @@ python tools\verify_assets.py
 
 ## 测试分层与源码入口
 
-当前有 17 个 JVM 测试文件、169 个 `@Test`；这是源码清点，执行状态以实际报告为准。
+当前有 18 个 JVM 测试文件、173 个 `@Test`；这是源码清点，执行状态以实际报告为准。
 
 | 层次/文件 | 验证内容 | 不能代替的验证 |
 | --- | --- | --- |

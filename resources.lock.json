@@ -8,7 +8,8 @@
     "mozillazg/pinyin-data": "fe29ad32bdf352b31a02b9936e537f575432e9a6",
     "mozillazg/phrase-pinyin-data": "4afa3226ce53c9138b939e83c3bb294dbe0da511",
     "amzxyz/rime-wanxiang-data": "78aff0746503c0b9ab7f0a60e1cc8a7e38247c9c",
-    "thunlp/THUOCL": "a30ce79d895d01ab5132a5c74c29703ff7efb4cc"
+    "thunlp/THUOCL": "a30ce79d895d01ab5132a5c74c29703ff7efb4cc",
+    "libhangul/libhangul": "23d2cd9d10d516d523d60c562dbcc7ea08139a09"
   },
   "sources": {
     "wubi86.dict.yaml": {
@@ -148,6 +149,12 @@
     "pinyin/thuocl/THUOCL_IT.txt": {
       "url": "https://raw.githubusercontent.com/thunlp/THUOCL/a30ce79d895d01ab5132a5c74c29703ff7efb4cc/data/THUOCL_IT.txt",
       "sha256": "e8cd42c9f5559735fa3bfb91515cbe051f991efd4a803038a1d5c0da85af3526"
+    },
+    "hanja/hanja.txt.gz": {
+      "url": "https://raw.githubusercontent.com/libhangul/libhangul/23d2cd9d10d516d523d60c562dbcc7ea08139a09/data/hanja/hanja.txt",
+      "sha256": "fcf685faaec53cc5eaa203770a01066cd15cd3469d3bffe069fcdd67378602af",
+      "compression": "gzip",
+      "original_sha256": "b1004034589f1357daaea3534a6136f6b5ef825afa8779886b20f0b7908bbe3b"
     }
   },
   "wubi_root_font": {
