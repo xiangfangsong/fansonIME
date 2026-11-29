@@ -11,6 +11,7 @@ internal class EnglishEditorPosition {
         start = selectionStart; end = selectionEnd; composingStart = -1
     }
     fun matches(selectionStart: Int, selectionEnd: Int) = start >= 0 && start == selectionStart && end == selectionEnd
+    fun collapsedAtOrAfter(offset: Int) = start >= offset && start == end
     /** A host can omit surrounding offsets while still reporting a valid composing
      * span. Anchor an unknown prediction only when the whole current word matches
      * that span and the cursor is at its end. Known positions still detect moves. */

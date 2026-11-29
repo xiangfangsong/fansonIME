@@ -30,17 +30,19 @@
 
 ## 固定顶部行
 
-顶部固定 44dp：地球始终占左侧，右侧在工具栏和 `CandidateStrip` 之间切换。候选显示条件完整表达为：
+0.6.2 在原顶部区域添加单条算式预览按钮和独立的符号入口。预览可在主键盘、数字键盘和符号页显示。更长的算式从左侧省略，保留结果和无障碍完整标签。预览切换只刷新顶部区域，数字行和 `123` 沿用原键位。设置 → 输入习惯 → 算式计算候选，默认关闭。
+
+顶部固定 44dp。地球键占左侧，常规候选通过 `CandidateStrip` 显示，判断条件如下。
 
 ```kotlin
 val inputPanel = panel == "keyboard" || (panel == "emoji" && emojiSearching)
-val showCandidates = inputPanel && currentCode.isNotEmpty() && !password &&
-    (chinese || (english && spelling))
+val showCandidates = inputPanel && !password &&
+    (hanja.active || (currentCode.isNotEmpty() && (chinese || (english && spelling))))
 ```
 
-有无匹配不改变候选区域是否显示：非空编码无候选时显示修正提示。宿主正文是否为空也不影响此条件。韩语、英文直输、密码及纯辅助面板显示工具栏；emoji 中文搜索非空编码时例外显示候选。新增面板时要明确它是否属于 `inputPanel`，不能仅隐藏候选内容而保留空白行。
+非空编码无候选时显示修正提示。普通韩语组字、英文直输、密码及纯辅助面板空闲时显示工具栏。emoji 中文搜索有编码时显示常规候选。
 
-当前结构是根节点内 header＋body；header 内 globe＋toolbar＋candidateRow，二者通过 `GONE/VISIBLE` 互斥。`SmokeInstrumentation.checkCandidateArea()` 会验证结构、44dp 高度和相邻位置，结构重构需同步调整有意义的断言。
+根节点是 header＋body。顶部地球键右侧在工具栏、常规候选、算式计算候选之间切换。`SmokeInstrumentation.checkCandidateArea()` 验证常规候选区的结构、44dp 高度和相邻位置，`CalculatorChecks` 验证算式和符号入口同时可用。
 
 ## 地球键与默认语言（0.3.2）
 

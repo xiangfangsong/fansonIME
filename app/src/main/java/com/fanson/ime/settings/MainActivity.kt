@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         page.addView(ui.text("在符号页输入一个符号后返回主键盘；关闭后可连续输入符号。表情输入不受影响。", 13f, ui.palette.muted))
         toggle("英语句首自动大写", "english_auto_capitalize", true)
         page.addView(ui.text("句首自动大写首字母；点按 Shift 可取消本次大写。密码、邮箱、网址和数字输入不自动大写，与自动拼写开关独立。", 13f, ui.palette.muted))
+        toggle("算式计算候选", "calculation_candidates", false)
         toggle("四码唯一自动上屏", "auto_unique", true)
         toggle("第五码提交首选并开始新编码", "fifth_commit", true)
         toggle("五笔按本地词频排序", "wubi_frequency", true)

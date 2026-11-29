@@ -48,4 +48,16 @@ class EditorPolicyTest {
         assertTrue(EditorPolicy.numeric(InputType.TYPE_CLASS_DATETIME))
         assertFalse(EditorPolicy.numeric(InputType.TYPE_CLASS_TEXT))
     }
+    @Test fun calculationAppliesToTextVariationsAndExcludesPasswordAndNonText() {
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+            InputType.TYPE_TEXT_VARIATION_FILTER, InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            assertTrue(EditorPolicy.calculation(InputType.TYPE_CLASS_TEXT or variation))
+        }
+        for (type in listOf(InputType.TYPE_NULL, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
+            assertFalse(EditorPolicy.calculation(type))
+        }
+    }
 }

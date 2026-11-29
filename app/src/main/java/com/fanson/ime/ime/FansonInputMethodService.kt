@@ -78,6 +78,8 @@ class FansonInputMethodService : InputMethodService() {
     private var root: LinearLayout? = null
     private var candidateRow: CandidateStrip? = null
     private var toolbar: LinearLayout? = null
+    private var calculatorButton: Button? = null
+    private var calculatorSymbols: Button? = null
     private var body: LinearLayout? = null
     private var candidateSnapshot: List<Candidate> = emptyList()
     private var currentCode = ""
@@ -110,6 +112,7 @@ class FansonInputMethodService : InputMethodService() {
     private var showRootHints = false
     private var showNumberRow = true
     private var symbolAutoReturn = true
+    private var calculationCandidates = false
     private var wubiFrequencyEnabled = true
     private var rootCard: WubiRootCard? = null
     private var wubiEnterAction = WubiEnterAction.COMMIT_CODE
@@ -129,6 +132,9 @@ class FansonInputMethodService : InputMethodService() {
     private var lastVibration = 0L
     private var repeatAction: Runnable? = null
     private var hanjaRepository: HanjaRepository? = null // worker-confined, loaded on demand
+    private val calculator: CalculatorPreview = CalculatorPreview(main, { currentInputConnection }, ::calculatorAllowed) {
+        if (!destroyed) renderCandidates()
+    }
     private val hanja by lazy {
         HanjaController(
             { currentInputConnection }, worker, { action -> main.post(action) }, { session.get() },
@@ -136,7 +142,7 @@ class FansonInputMethodService : InputMethodService() {
             { hanjaRepository ?: HanjaRepository(this).also { hanjaRepository = it } },
             {
                 val finished = currentInputConnection?.finishComposingText() == true
-                if (finished) { koreanEngine.reset(); currentCode = ""; candidateSnapshot = emptyList() }
+                if (finished) { calculator.finishComposing(); koreanEngine.reset(); currentCode = ""; candidateSnapshot = emptyList() }
                 finished
             }, ::commitText,
             { expanded = false; renderCandidates(); renderBody() }, ::hint
@@ -171,7 +177,7 @@ class FansonInputMethodService : InputMethodService() {
                 val words = assets.open("english.txt").bufferedReader().use { it.readLines() }
                 englishEngine = EnglishEngine(EnglishLexicon(words))
                 emoji = EmojiRepository(this)
-                main.post { if (!destroyed) { ready = true; render() } }
+                main.post { if (!destroyed) { ready = true; render(); calculator.refresh() } }
             } catch (_: Exception) {
                 main.post { if (!destroyed) { loadFailed = true; render() } }
             }
@@ -187,6 +193,7 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        calculator.reset()
         invalidateSession()
         privateField = EditorPolicy.privateField(attribute)
         password = EditorPolicy.password(attribute.inputType)
@@ -204,6 +211,7 @@ class FansonInputMethodService : InputMethodService() {
         if (english && currentCode.isEmpty()) resetEnglishPosition()
         refreshEnglishCase()
         render()
+        calculator.start(calculationCandidates && EditorPolicy.calculation(info.inputType), info.initialSelStart, info.initialSelEnd)
     }
 
     private fun readSettings() {
@@ -215,6 +223,7 @@ class FansonInputMethodService : InputMethodService() {
         showNumberRow = store.get("number_row", "true").toBoolean()
         englishAutoCapitalize = store.get("english_auto_capitalize", "true").toBooleanStrictOrNull() ?: true
         symbolAutoReturn = store.get("symbol_auto_return", "true").toBoolean()
+        calculationCandidates = store.get("calculation_candidates", "false") == "true"
         wubiFrequencyEnabled = store.get("wubi_frequency", "true").toBooleanStrictOrNull() ?: true
         rootCard?.dismiss(); rootCard = null
         languagePopup?.dismiss(); languagePopup = null
@@ -248,16 +257,19 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         finishComposing()
+        calculator.reset()
         invalidateSession(); panel = "keyboard"
         render()
         super.onFinishInputView(finishingInput)
     }
     override fun onFinishInput() {
+        calculator.reset()
         invalidateSession(); privateField = false; password = false
         super.onFinishInput()
     }
     override fun onWindowHidden() {
         super.onWindowHidden()
+        calculator.reset()
         frequency?.saveOnHidden()
     }
 
@@ -294,6 +306,7 @@ class FansonInputMethodService : InputMethodService() {
         if (destroyed) return
         hanja.cancel()
         if (!ready) { hint(if (loadFailed) "离线数据加载失败，请重新打开输入法" else "正在准备离线码表"); return }
+        val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
         val mode = activeLanguage
@@ -334,6 +347,7 @@ class FansonInputMethodService : InputMethodService() {
                 if (search && result.commits.isNotEmpty()) { emojiPage = 0; renderBody() }
                 if (code.isEmpty()) after?.invoke()
                 if (code.isEmpty() && committed) onCommitted?.invoke()
+                calculator.endEdit(calculationEdit)
             }
         }
     }
@@ -358,10 +372,16 @@ class FansonInputMethodService : InputMethodService() {
         if (previous != englishCase.shift) renderBody()
     }
     private fun finishComposing() {
-        if (currentInputConnection?.finishComposingText() == true && english) englishPosition.finishComposing()
+        if (currentInputConnection?.finishComposingText() == true) {
+            if (english) englishPosition.finishComposing()
+            calculator.finishComposing()
+        }
     }
     private fun setComposing(text: String) {
-        if (currentInputConnection?.setComposingText(text, 1) == true && english && !emojiSearching) englishPosition.compose(text.length)
+        if (currentInputConnection?.setComposingText(text, 1) == true && !emojiSearching) {
+            if (english) englishPosition.compose(text.length)
+            calculator.composing(text)
+        }
     }
     private fun englishBoundary() {
         if (english) { englishCase.boundary(); refreshEnglishCase() }
@@ -377,6 +397,7 @@ class FansonInputMethodService : InputMethodService() {
         return try {
             connection.commitText(text, 1).also { accepted ->
                 if (accepted && english && !emojiSearching) englishPosition.commit(text.length)
+                if (accepted) calculator.committed(text)
             }
         } finally { connection.endBatchEdit() }
     }
@@ -417,6 +438,7 @@ class FansonInputMethodService : InputMethodService() {
         languagePopup?.dismiss()
         vibrate()
         if (destroyed || !ready) return
+        val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
         val mode = activeLanguage
@@ -440,6 +462,7 @@ class FansonInputMethodService : InputMethodService() {
                 }
                 if (mode == InputLanguage.ENGLISH) refreshEnglishCase()
                 expanded = false; renderCandidates()
+                calculator.endEdit(calculationEdit, recheck = removedCode && code.isEmpty() && !search)
             }
         }
     }
@@ -460,6 +483,7 @@ class FansonInputMethodService : InputMethodService() {
         if (before.isEmpty()) {
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+            calculator.deleted(null)
             return
         }
         // ICU handles grapheme clusters; the pinned table also handles newer emoji
@@ -467,7 +491,10 @@ class FansonInputMethodService : InputMethodService() {
         val tableMatch = emoji?.all?.asSequence()?.map { it.text }?.filter { before.endsWith(it) }?.maxByOrNull { it.length }
         val removedByIcu = before.length - dropLastCluster(before).length
         val count = maxOf(removedByIcu, tableMatch?.length ?: 0)
-        if (ic.deleteSurroundingText(count, 0) && english) englishPosition.deleteBefore(count)
+        if (ic.deleteSurroundingText(count, 0)) {
+            if (english) englishPosition.deleteBefore(count)
+            calculator.deleted(count)
+        }
     }
 
     private fun enter() {
@@ -476,6 +503,7 @@ class FansonInputMethodService : InputMethodService() {
         languagePopup?.dismiss()
         if (destroyed || !ready) return
         vibrate()
+        val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
         val mode = activeLanguage
@@ -506,6 +534,7 @@ class FansonInputMethodService : InputMethodService() {
                     else commitText("\n")
                 }
                 if (mode == InputLanguage.ENGLISH) englishBoundary()
+                calculator.endEdit(calculationEdit)
             }
         }
     }
@@ -513,6 +542,7 @@ class FansonInputMethodService : InputMethodService() {
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         hanja.validate()
+        calculator.selectionChanged(newSelStart, newSelEnd)
         if (english) {
             if (englishPosition.matches(newSelStart, newSelEnd) &&
                 (currentCode.isEmpty() || (newSelStart == candidatesEnd && newSelEnd == candidatesEnd))) return
@@ -576,6 +606,19 @@ class FansonInputMethodService : InputMethodService() {
         }
         icon(R.drawable.ic_hide, "收起键盘") { requestHideSelf(0) }
         header.addView(tools, LinearLayout.LayoutParams(0, dp(44), 1f))
+        if (calculationCandidates && currentInputEditorInfo?.let { EditorPolicy.calculation(it.inputType) } == true) {
+            calculatorButton = ui.button("") {}.apply {
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.START
+                textSize = 18f
+                visibility = View.GONE
+            }.also { header.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f)) }
+            calculatorSymbols = ui.iconButton(R.drawable.ic_symbols, "符号") { switchPanel("symbols") }.apply {
+                visibility = View.GONE
+            }.also { header.addView(it, LinearLayout.LayoutParams(dp(44), dp(40))) }
+        } else {
+            calculatorButton = null; calculatorSymbols = null
+        }
         candidateRow = CandidateStrip(ui, ::select, { setCandidatesExpanded(true) }, { setCandidatesExpanded(false) }) { overflow ->
             if (!overflow && expanded) setCandidatesExpanded(false)
         }
@@ -598,7 +641,18 @@ class FansonInputMethodService : InputMethodService() {
         }
         val inputPanel = panel == "keyboard" || (panel == "emoji" && emojiSearching)
         val showCandidates = inputPanel && !password && (hanja.active || (currentCode.isNotEmpty() && (chinese || (english && spelling))))
-        toolbar?.visibility = if (showCandidates) View.GONE else View.VISIBLE
+        val calculation = calculator.suggestion?.takeIf { calculatorAllowed() }
+        toolbar?.visibility = if (showCandidates || calculation != null) View.GONE else View.VISIBLE
+        calculatorSymbols?.visibility = if (calculation == null) View.GONE else View.VISIBLE
+        calculatorButton?.apply {
+            visibility = if (calculation == null) View.GONE else View.VISIBLE
+            text = calculation?.result?.label.orEmpty()
+            contentDescription = text
+            setOnClickListener(if (calculation == null) null else View.OnClickListener {
+                vibrate()
+                calculator.choose(calculation, ::commitText)
+            })
+        }
         candidateRow?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         val row = candidateRow ?: return
         val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
@@ -606,6 +660,9 @@ class FansonInputMethodService : InputMethodService() {
         row.submit(displayedCandidates, expanded, if (hanja.active) "正在查询${hanja.outputLabel}，再按 한/漢 取消" else noMatch, composition, wubiKeyboard && showingReadings)
         updatePronunciationKey()
     }
+
+    private fun calculatorAllowed(): Boolean = ready && !destroyed && !emojiSearching && !hanja.active && currentCode.isEmpty() &&
+        (panel == "keyboard" || panel == "numbers" || panel == "symbols")
 
     private fun updatePronunciationKey() {
         pronunciationKey?.let { key ->
@@ -1091,6 +1148,7 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onDestroy() {
         destroyed = true
+        calculator.reset()
         invalidateSession()
         clipboard.stop()
         // The platform's onDestroy invokes onFinishInput. Keep the worker open

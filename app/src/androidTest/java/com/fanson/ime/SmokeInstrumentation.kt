@@ -49,6 +49,8 @@ class SmokeInstrumentation : Instrumentation() {
     private var inputRegressionsOnly = false
     private var inputTailOnly = false
     private var properNamesOnly = false
+    private var calculatorOnly = false
+    private var includeCalculator = false
     override fun onCreate(arguments: Bundle?) {
         sharedInputOnly = arguments?.getString("focus") == "shared_input"
         includeSharedInput = sharedInputOnly || arguments?.getString("focus") == null
@@ -61,10 +63,19 @@ class SmokeInstrumentation : Instrumentation() {
         inputRegressionsOnly = arguments?.getString("focus") == "input_regressions"
         inputTailOnly = arguments?.getString("focus") == "input_tail"
         properNamesOnly = arguments?.getString("focus") == "english_proper_names"
+        calculatorOnly = arguments?.getString("focus") == "calculator"
+        includeCalculator = calculatorOnly || arguments?.getString("focus") == null
         super.onCreate(arguments); start()
     }
     override fun onStart() {
         try {
+            if (includeCalculator) {
+                passed += CalculatorChecks.run(this)
+                if (calculatorOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
             if (includeSharedInput) {
                 passed += SharedInputChecks.run(this)
                 if (sharedInputOnly) {

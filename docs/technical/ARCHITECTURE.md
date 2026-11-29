@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.6.2 由主线程 `CalculatorPreview` 处理有界的 `InputConnection` 读取、位置预测、防抖及候选失效。`Arithmetic` 是纯 Kotlin 求值器。服务在现有编辑发布完成后让计算器调度预览，保留中文 worker 的提交顺序。
+
 0.6.1 将转换方向放入不可变目标，纯 Kotlin 规则按码点识别韩文或汉字；worker 反查索引及构建期别名。继续复用原控制器的会话/请求/位置核对，服务只显示方向标签并经既有链路提交。不改变普通韩语主线程组字、其他引擎及线程协议。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
 
 0.6.0 新增独立 `HanjaController`（主线程目标/请求代数/候选）、纯 Kotlin `HanjaConversion` 及 worker 按需加载的 `HanjaRepository`。韩语普通组字和 composing 仍同步在主线程；词典加载失败只影响转换，不参与普通输入 ready。五笔扩充发生在构建阶段，运行时仍查同一个数据库，不新增运行时来源合并分支。完整边界见 [维护说明](LEXICON_AND_HANJA.md)。

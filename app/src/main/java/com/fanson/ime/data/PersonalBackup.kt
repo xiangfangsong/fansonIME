@@ -46,7 +46,7 @@ data class PersonalBackup(
 object BackupPreferences {
     val defaults = linkedMapOf(
         "default_language" to "wubi86", "input_language" to "wubi86", "last_non_english_language" to "",
-        "english_auto_capitalize" to "true", "wubi_enter_action" to "commit_code",
+        "english_auto_capitalize" to "true", "calculation_candidates" to "false", "wubi_enter_action" to "commit_code",
         "wubi_frequency" to "true", "auto_unique" to "true", "fifth_commit" to "true",
         "haptic" to "false", "haptic_strength" to "50", "roots" to "false", "number_row" to "true",
         "symbol_auto_return" to "true", "theme" to "system", "key_height" to "48"
