@@ -134,7 +134,9 @@ def prepare():
     metadata['wubi_supplement'] = {'base_entries': wubi_audit['base_entries'], 'added_entries': wubi_audit['added_entries'],
                                    'source_config_sha256': wubi_audit['source_config_sha256']}
     metadata.setdefault("assets", {}).update({name: hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() for name in ("wubi86.db", "emoji.json")})
-    (ASSETS / "data_info.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    (ASSETS / "data_info.json").write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
     print(json.dumps(metadata, ensure_ascii=False), flush=True)
 
 

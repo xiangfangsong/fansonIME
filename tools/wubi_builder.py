@@ -44,6 +44,44 @@ def character_codes(rows, overrides):
     return result, ambiguous
 
 
+def add_place_names(path, rows, codes):
+    raw = path.read_bytes()
+    names = [name for line in raw.decode('utf-8').splitlines()
+             for name in line.partition('#')[0].split()]
+    if len(set(names)) != len(names):
+        raise ValueError('Duplicate place name in ' + path.name)
+    existing = {text for _, text, _, _ in rows}
+    weights = defaultdict(list)
+    for code, _, weight, _ in rows:
+        weights[code].append(weight)
+    additions = []
+    for name in names:
+        if not re.fullmatch(r'[\u3400-\u9fff]{2,8}', name):
+            raise ValueError(f'Invalid place name: {name}')
+        if name in existing:
+            continue
+        needed = name if len(name) <= 3 else name[:3] + name[-1]
+        if any(char not in codes for char in needed):
+            raise ValueError(f'Missing or ambiguous Wubi character code for place name: {name}')
+        code = phrase_code(name, codes)
+        assert re.fullmatch('[a-y]{4}', code)
+        # Fit names near the front without moving an existing first exact
+        # candidate, even when it has weight 0.
+        ranked = sorted(weights[code], reverse=True)
+        weight = 500
+        if len(ranked) > 1:
+            weight = max(weight, ranked[1] + 1)
+        if ranked:
+            weight = min(weight, ranked[0] - 1)
+        additions.append((code, name, weight, ''))
+    counts = Counter(code for code, _, _, _ in rows)
+    report = {'selected_words': len(names), 'added_entries': len(additions),
+              'already_present': len(names) - len(additions),
+              'lost_four_code_unique': sorted({code for code, _, _, _ in additions if counts[code] == 1}),
+              'sha256': hashlib.sha256(raw).hexdigest()}
+    return sorted(additions), report
+
+
 def supplement(root, lock, base):
     config_path = root / 'tools/wubi_sources.json'
     config = json.loads(config_path.read_text(encoding='utf-8'))
@@ -100,6 +138,11 @@ def supplement(root, lock, base):
                         'weight_scale': scale, 'calibration_words': len(ratios), 'skipped': dict(skipped),
                         'unencoded_characters': dict(sorted(missing.items()))})
     rows = base + [(code, text, weight, '') for (code, text), weight in sorted(additions.items())]
+    place_report = None
+    if 'place_names' in config:
+        places, place_report = add_place_names(root / config['place_names'], rows, codes)
+        rows += places
+
     def groups(values):
         result = defaultdict(list)
         for code, text, weight, _ in values:
@@ -110,8 +153,10 @@ def supplement(root, lock, base):
     changed = {code: {'before': first(old[code]), 'after': first(new[code])} for code in sorted(old) if first(old[code]) != first(new[code])}
     lost_unique = [code for code in sorted(old) if len(code) == 4 and len(old[code]) == 1 and len(new[code]) > 1]
     assert all(len(code) == 4 for code in changed)
-    audit = {'base_entries': len(base), 'added_entries': len(additions), 'entries': len(rows),
+    audit = {'base_entries': len(base), 'added_entries': len(rows) - len(base), 'entries': len(rows),
              'sources': reports, 'ambiguous_character_codes': ambiguous,
              'changed_first_candidates': changed, 'lost_four_code_unique': lost_unique,
              'source_config_sha256': hashlib.sha256(config_path.read_bytes()).hexdigest()}
+    if place_report is not None:
+        audit['place_names'] = place_report
     return rows, audit

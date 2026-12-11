@@ -7,6 +7,7 @@
 ## 0.6.0 五笔补充与韩语汉字数据
 
 - 五笔补充词汇及词频复用本项目已锁定的 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data)，revision `78aff0746503c0b9ab7f0a60e1cc8a7e38247c9c`，CC BY 4.0；仅使用数据，不复制其程序代码。保留原 Rime 单字取码及 LGPL-3.0 边界。筛选、编码、校准与合并修改说明见 `third_party/wubi/NOTICE.txt`，APK 内为 `WUBI-SUPPLEMENT-NOTICE.txt`，既有万象完整许可/署名继续随包。
+- 0.6.3 地名自 `tools/wubi_place_names.txt` 人工编选，清单适用 Apache-2.0，五笔86取码及派生产物遵循上述 Rime LGPL-3.0 边界。清单哈希及差异数量见 `third_party/wubi/coverage.json`。
 - 韩语汉字词典来自 [libhangul hanja.txt](https://github.com/libhangul/libhangul/blob/23d2cd9d10d516d523d60c562dbcc7ea08139a09/data/hanja/hanja.txt)，revision `23d2cd9d10d516d523d60c562dbcc7ea08139a09`。该词典文件内单独声明 BSD-3-Clause，Copyright (c) 2005,2006 Choe Hwanjin；不复制 libhangul LGPL 程序代码，不使用来源不明确的独立频率表。
 - 确定性 gzip 保留源文件，原始/压缩哈希见锁记录；修改为筛选现代音节及纯汉字输出、去重、保留候选顺序并转为 SQLite。完整声明与修改说明见 `third_party/hanja/`，同时打包为 `LIBHANGUL-HANJA-LICENSE.txt`、`HANJA-NOTICE.txt`，关于页可查看。
 - 资源没有被改授权为 Apache-2.0；原始数据、构建脚本、来源锁、审计及适用许可证随源码保留。[维护与重建](technical/LEXICON_AND_HANJA.md)。

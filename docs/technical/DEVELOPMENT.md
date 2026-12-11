@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.6.3 地名验证用 `python tools/test_wubi_builder.py`、`python tools/verify_assets.py` 及 `-Focus lexicon_hanja`。默认全套额外使用合成旧库和可控时钟检查剪贴板迁移、30 分钟边界和重复时间戳，并在真实键盘弹出后核对过期行从 SQLite 删除、当前系统内容仍可见。实际验证见 [0.6.3](../validation/VALIDATION-0.6.3.md)。
+
 0.6.2 新增 `ArithmeticTest`、文本字段策略测试和 `CalculatorChecks`，专项使用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus calculator`，默认全套也包含。模拟器用合成 EditText 核对请求范围和次数、数字键盘与符号入口、退格与光标、过期候选以及数值/密码/未知位置边界。实际命令和结果见 [0.6.2 验证](../validation/VALIDATION-0.6.2.md)。
 
 0.6.1 新增 `python tools/test_hanja_aliases.py`，覆盖简体关系、多替代、词组优先、兼容字与溢出拒绝。`LexiconHanjaChecks` 增加双向往返、简体、多读音、兼容字、选区/扩展区和失效保护；`-Focus lexicon_hanja` 可定向执行，默认全套也纳入。资源校验检查实际反向索引计划、别名及审计。缓存损坏 fixture 按当前资源哈希选文件，兼容隔离模拟器保留旧版资源副本。实际执行见 [0.6.1 验证](../validation/VALIDATION-0.6.1.md)。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
@@ -18,7 +20,7 @@
 
 0.5.0 新增 `PinyinEngineTest`（合成词典的拼音、分隔符、清码、无匹配、回车、简繁）与仪器测试 `checkPinyinUi`（实际离线数据、Z 真实触摸与队列屏障、生命周期、搜索、偏好、字根及主题）。可用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus pinyin` 专项验证；完整回归省略 Focus。资源脚本增加拼音数据库、压缩源原始哈希及许可检查，离线重建 `python tools/prepare_pinyin_data.py`；当次结果见 [0.5.0](../validation/VALIDATION-0.5.0.md)。
 
-基线见 [入口](README.md)。本文描述可重复使用的开发流程；当前开发版本结果见 [0.5.0 验证记录](../validation/VALIDATION-0.5.0.md)，此前 0.4.2 见 [历史记录](../validation/VALIDATION-0.4.2.md)，已验收与历史结果见 [0.3.2 验证记录](../validation/VALIDATION-0.3.2.md)、[0.3.1 验证记录](../validation/VALIDATION-0.3.1.md)，不能据此声称某次新改动也已通过。
+基线见 [入口](README.md)。本文描述可重复使用的开发流程。每一版的实际结果见 [验证记录索引](../validation/README.md)。
 
 ## 构建环境与命令
 

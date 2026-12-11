@@ -187,6 +187,7 @@ class SmokeInstrumentation : Instrumentation() {
             check(store.emojiUsage().isEmpty())
             passed += "emoji_usage_count_persist_recency_clear"
             store.clearClipboardHistory()
+            passed += ClipboardHistoryChecks.run(targetContext)
             (1..12).forEach { store.recordClipboard("历史容量测试$it") }
             check(store.clipboardHistory().map { it.text } == (12 downTo 3).map { "历史容量测试$it" })
             passed += "clipboard_history_capacity_order"
@@ -1392,12 +1393,35 @@ class SmokeInstrumentation : Instrumentation() {
             screenshot("08-input-method-picker")
             uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             passed += "system_input_method_picker_label_ui"
-            // Last UI scenario: record while hidden without racing a re-show.
+            // Record while hidden, then verify that reopening the input view purges the database rows.
             runOnMainSync { targetContext.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken, 0) }
             await { findButton("剪贴板") == null }
             runOnMainSync { targetContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("test", "隐藏键盘复制")) }
             await { LocalStore(targetContext).use { it.clipboardHistory().firstOrNull()?.text == "隐藏键盘复制" } }
             passed += "clipboard_record_keyboard_hidden"
+            val clipboardDb = java.io.File(targetContext.noBackupFilesDir, "personal.db")
+            val expiredText = "已过期的合成历史"
+            var platformTimestamp = 0L
+            runOnMainSync {
+                platformTimestamp = targetContext.getSystemService(ClipboardManager::class.java).primaryClipDescription!!.timestamp
+            }
+            android.database.sqlite.SQLiteDatabase.openDatabase(
+                clipboardDb.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE
+            ).use { disk ->
+                disk.rawQuery("SELECT copied_at FROM clipboard_history WHERE text=?", arrayOf("隐藏键盘复制")).use {
+                    check(it.moveToFirst() && it.getLong(0) == platformTimestamp && platformTimestamp > 0)
+                }
+                disk.execSQL("INSERT INTO clipboard_history(text,copied_at) VALUES(?,?)",
+                    arrayOf(expiredText, System.currentTimeMillis() - 31 * 60 * 1000L))
+                runOnMainSync { manager.showSoftInput(editor, android.view.inputmethod.InputMethodManager.SHOW_FORCED) }
+                await { findButton("剪贴板") != null }
+                disk.rawQuery("SELECT text FROM clipboard_history", null).use {
+                    check(it.moveToFirst() && it.getString(0) == "隐藏键盘复制" && !it.moveToNext())
+                }
+            }
+            click("剪贴板"); await { findText("隐藏键盘复制") != null }
+            check(findText(expiredText) == null)
+            passed += "clipboard_keyboard_show_purges_only_expired_history"
             runOnMainSync { targetContext.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
             LocalStore(targetContext).use { it.clearClipboardHistory() }
             LocalStore(targetContext).use { it.put("wubi_frequency", "true") }

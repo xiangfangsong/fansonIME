@@ -4,7 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.provider.Settings
 
-data class ClipboardSnapshot(val kind: Kind, val text: String? = null, val sensitive: Boolean = false) {
+data class ClipboardSnapshot(val kind: Kind, val text: String? = null, val sensitive: Boolean = false, val copiedAt: Long = 0) {
     enum class Kind { TEXT, EMPTY, NON_TEXT, UNAVAILABLE }
 }
 
@@ -28,8 +28,12 @@ class ClipboardController(context: Context) {
                 val texts = (0 until clip.itemCount).map { clip.getItemAt(it).text }
                 val text = if (texts.all { it != null }) texts.joinToString("\n") else null
                 if (text == null) ClipboardSnapshot(ClipboardSnapshot.Kind.NON_TEXT)
-                else ClipboardSnapshot(ClipboardSnapshot.Kind.TEXT, text.toString(),
-                    clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true)
+                else ClipboardSnapshot(
+                    ClipboardSnapshot.Kind.TEXT,
+                    text,
+                    sensitive = clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true,
+                    copiedAt = clip.description.timestamp
+                )
             }
         }
         } catch (_: SecurityException) { ClipboardSnapshot(ClipboardSnapshot.Kind.UNAVAILABLE) }

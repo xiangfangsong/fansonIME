@@ -75,6 +75,18 @@ class SupplementTest(unittest.TestCase):
         self.assertEqual(audit['sources'][0]['selected_words'], 1)
         self.assertEqual(rows[len(self.base):], [('abij', '甲丙', 20, '')])
 
+    def test_place_names_preserve_existing_entries_and_first_exact_candidate(self):
+        self.base.append(('efij', '乙丁', 0, ''))
+        self.add_source('common.tsv', '甲丙\ta c\t20\n')
+        self.config['place_names'] = 'tools/places.txt'
+        (self.root / 'tools/places.txt').write_text('# Synthetic\n甲乙 甲丙 乙丙\n', encoding='utf-8')
+        (self.root / 'tools/wubi_sources.json').write_text(json.dumps(self.config), encoding='utf-8')
+        rows, audit = supplement(self.root, self.lock, self.base)
+        self.assertEqual(rows, self.base + [('abij', '甲丙', 20, ''), ('efij', '乙丙', -1, '')])
+        self.assertEqual(audit['place_names']['already_present'], 2)
+        self.assertEqual(audit['place_names']['lost_four_code_unique'], ['efij'])
+        self.assertEqual(audit['changed_first_candidates'], {})
+
 
 if __name__ == '__main__':
     unittest.main()

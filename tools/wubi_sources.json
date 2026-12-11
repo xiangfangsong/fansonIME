@@ -9,5 +9,6 @@
       "max_characters": 8
     }
   ],
-  "character_codes": {}
+  "character_codes": {},
+  "place_names": "tools/wubi_place_names.txt"
 }

@@ -73,13 +73,13 @@ PRAGMA user_version=1;
 
 ## 个人数据库
 
-`LocalStore` 直接打开 SQLite，启动时启用 `PRAGMA secure_delete=ON` 并创建下表。当前 `db.version=2`。schema 初始化由进程公共锁保护；事务建旧表，首次低于 1 时保留原删除旧 `favorites` 的处理，低于 2 时仅新增 `wubi_frequency` 并升至 2，不清旧数据。启用 WAL 以减少隐藏批写阻塞其他连接读取；仍没有 SQLiteOpenHelper 或通用迁移框架。version 1 合成旧库保留验证见本版记录。
+`LocalStore` 直接打开 SQLite，启动时启用 `PRAGMA secure_delete=ON` 并创建下表。当前 `db.version=3`。schema 初始化由进程公共锁及事务保护：低于 1 时沿用删除旧 `favorites` 的处理，低于 2 时新增 `wubi_frequency`，低于 3 时追加剪贴板 `copied_at` 字段。旧历史从迁移时刻起算 30 分钟，保留原 id、文本、顺序及其他个人数据。启用 WAL 以减少隐藏批写阻塞其他连接读取。迁移验证见 [0.6.3 验证](../validation/VALIDATION-0.6.3.md)。
 
 | 表 | 字段与约束 | 写入及清除规则 |
 | --- | --- | --- |
 | `preferences` | `key TEXT PRIMARY KEY,value TEXT NOT NULL` | 所有值存字符串；由读取方指定默认值 |
 | `phrases` | `code,text` 非空，复合主键 | 手动添加；码为 a～y 1～4 位，文字非空白且 Kotlin `length<=200`；支持按码/文字删除 |
-| `clipboard_history` | `id INTEGER PRIMARY KEY AUTOINCREMENT,text TEXT NOT NULL UNIQUE` | 非空白、非敏感文本入库；事务内先删重复、再插入、仅留最大 10 个 id；读取倒序 |
+| `clipboard_history` | `id INTEGER PRIMARY KEY AUTOINCREMENT,text TEXT NOT NULL UNIQUE,copied_at INTEGER NOT NULL` | 非空白、非敏感且复制时间有效的文本可入库；新复制的相同文本更新并置顶，最多保留 10 条；按 id 倒序读取有效行 |
 | `emoji_usage` | `text TEXT PRIMARY KEY,uses INTEGER NOT NULL,last_used INTEGER NOT NULL` | 事务内累加次数；`last_used=当前最大值+1`，是顺序号，不是时间戳 |
 
 新增 `wubi_frequency(input_code,source_code,source_text,text,score,updated_at,custom)`，前四字段为复合主键；score 为 REAL，时间为 INTEGER 毫秒。最多两万条内存记录，模型及批快照由进程共享的 WubiFrequencyStore 维护，后台只在真实隐藏键盘时保存日常变化；显式清空/删除是立即持久化的例外。详细结构、生命周期及 WAL 边界见 [词频说明](WUBI_FREQUENCY.md)。
@@ -149,8 +149,9 @@ python tools\verify_assets.py
 剪贴板的职责分开实现：
 
 - `ClipboardController` 每次确认本应用是默认 IME，只读取每项已有的 `.text`；不使用 URI 强转或下载内容。全部为文本时用换行拼接，输出 TEXT/EMPTY/NON_TEXT/UNAVAILABLE 快照，捕获 `SecurityException`。
-- 服务在启动和复制回调调用 `captureClipboard()`；锁屏时跳过，在非 `privateField`、文本且非敏感时交给 store。监听属于服务生命周期，面板隐藏仍可记录；不能据此恢复安装前或未收到回调的历史。
-- 面板对敏感或隐私会话内容默认遮挡，可由用户主动显示；更换快照时重置显示授权。粘贴当前值前重新读取，若有变化要求重新选择；历史粘贴使用选中的历史文字。
+- 服务在启动和复制回调调用 `captureClipboard()`；锁屏时跳过，在非 `privateField`、文本且非敏感时交给 store。记录使用系统 `ClipDescription.timestamp`，同一次复制重复读取不续期；缺失、已满 30 分钟或晚于当前时刻的复制时间戳不写历史。监听属于服务生命周期，面板隐藏仍可记录。[Android 时间戳接口](https://developer.android.com/reference/android/content/ClipDescription#getTimestamp())
+- 每次 `onStartInputView()` 删除过期或复制时间晚于当前时刻的本地历史。历史查询和点选按相同的有效时间窗口校验。Android 单独管理系统当前剪贴板；手动「一键清空」同时清除两处。
+- 面板对敏感或隐私会话内容默认遮挡，可由用户主动显示；更换快照时重置显示授权。粘贴当前值前重新读取，若有变化要求重新选择；历史粘贴按 id 重新读取有效条目。
 - 退出面板和失效会话释放快照与预览文字。emoji 成功提交且非 `privateField` 时才累加次数；五笔只有开启学习、非隐私、非内部搜索且平台接受的候选提交才增加衰减分数，密码/隐私五笔也不使用个人排序。其余普通输入及读音查询不保存正文历史；词频不保存逐次事件或整段正文。
 
 Manifest 仅申请 `VIBRATE`；IME 服务导出并由 `BIND_INPUT_METHOD` 保护，启动 Activity 导出供桌面启用。`allowBackup=false` 同时配合 `backup_rules.xml`、`data_extraction_rules.xml` 排除云备份和设备迁移；数据位于无备份私有目录。无网络权限、无输入日志是维护约束，新增依赖、日志和外部组件时必须核对最终 APK。

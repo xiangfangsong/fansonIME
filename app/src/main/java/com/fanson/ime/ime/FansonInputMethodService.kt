@@ -207,6 +207,7 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        store.purgeExpiredClipboardHistory()
         readSettings()
         if (english && currentCode.isEmpty()) resetEnglishPosition()
         refreshEnglishCase()
@@ -1040,13 +1041,20 @@ class FansonInputMethodService : InputMethodService() {
         if (getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return null
         val latest = clipboard.read()
         if (!privateField && latest.kind == ClipboardSnapshot.Kind.TEXT) {
-            latest.text?.let { store.recordClipboard(it, latest.sensitive) }
+            latest.text?.let { store.recordClipboard(it, latest.sensitive, latest.copiedAt) }
         }
         return latest
     }
     private fun refreshClipboard(latest: ClipboardSnapshot? = clipboard.read()) {
         if (latest != clipboardSnapshot) { clipboardRevealed = false; clipboardExpanded = false }
         clipboardSnapshot = latest
+    }
+    private fun pasteClipboardHistory(id: Long) = resolveThen {
+        val entry = store.clipboardHistory().firstOrNull { it.id == id }
+        if (entry == null) {
+            renderBody()
+            hint("这条剪贴板历史已失效")
+        } else commitText(entry.text)
     }
     private fun renderClipboard(container: LinearLayout) {
         val snapshot = clipboardSnapshot ?: clipboard.read().also { clipboardSnapshot = it }
@@ -1083,7 +1091,7 @@ class FansonInputMethodService : InputMethodService() {
         }.apply { isEnabled = snapshot.kind == ClipboardSnapshot.Kind.TEXT }
         contents.addView(paste, LinearLayout.LayoutParams(-1, dp(44)))
         val history = store.clipboardHistory()
-        contents.addView(ui.text("最近 ${history.size} / 10 项（含当前已记录文本）", 12f, ui.palette.muted))
+        contents.addView(ui.text("剪贴板历史 ${history.size} / 10 项 · 30 分钟过期", 12f, ui.palette.muted))
         val historyHidden = privateField && !clipboardRevealed
         if (historyHidden && history.isNotEmpty()) {
             contents.addView(ui.text("历史内容已遮挡", 14f))
@@ -1095,11 +1103,11 @@ class FansonInputMethodService : InputMethodService() {
                 val text = ui.text(entry.text.take(1000), 14f).apply {
                     maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
                     isSaveEnabled = false
-                    setOnClickListener { resolveThen { commitText(entry.text) } }
+                    setOnClickListener { pasteClipboardHistory(entry.id) }
                     contentDescription = "粘贴历史第${index + 1}项"
                 }
                 item.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-                item.addView(ui.button("粘贴") { resolveThen { commitText(entry.text) } }.apply {
+                item.addView(ui.button("粘贴") { pasteClipboardHistory(entry.id) }.apply {
                     textSize = 12f; contentDescription = "粘贴历史第${index + 1}项"
                 }, LinearLayout.LayoutParams(dp(48), dp(44)))
                 item.addView(ui.button("删除") { store.deleteClipboardEntry(entry.id); renderBody() }.apply {

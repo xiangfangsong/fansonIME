@@ -77,6 +77,17 @@ object LexiconHanjaChecks {
             check(repository.lookup("mprd").take(2).map { it.text } == listOf("崇拜", "迪拜"))
             check(repository.lookup("a").first().text == "工")
             pass("wubi_real_common_words_rank_collision_and_short_code")
+            val placeEngine = WubiEngine(repository)
+            for ((code, first, place) in listOf(Triple("rajf", "撒野", "拱墅"), Triple("wtsy", "叙述", "余杭"))) {
+                code.forEach { check(placeEngine.letter(it).commits.isEmpty()) }
+                check(placeEngine.candidates.take(2).map { it.text } == listOf(first, place))
+                check(placeEngine.select(1).commits == listOf(place))
+            }
+            for ((code, place) in listOf("rjaq" to "拱墅区", "wsaq" to "余杭区", "qqiy" to "铜锣湾",
+                    "khni" to "路氹", "ckym" to "台中市", "fdad" to "雷克雅未克")) {
+                check(repository.lookup(code).any { it.text == place && it.exact })
+            }
+            pass("wubi_place_name_exact_selection_and_prior_first_candidate")
             val engine = WubiEngine(repository)
             "tmwy".forEach { check(engine.letter(it).commits.isEmpty()) }
             check(engine.letter('a').commits == listOf("微信") && engine.code == "a")

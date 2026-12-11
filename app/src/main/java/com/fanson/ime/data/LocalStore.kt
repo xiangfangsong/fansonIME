@@ -13,9 +13,12 @@ import java.io.File
 data class ClipboardEntry(val id: Long, val text: String)
 
 /** Private no-backup storage, including the user's requested ten-item history. */
-class LocalStore(file: File) : AutoCloseable {
+class LocalStore(file: File, private val now: () -> Long = System::currentTimeMillis) : AutoCloseable {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "personal.db"))
-    companion object { private val schemaLock = Any() }
+    companion object {
+        private val schemaLock = Any()
+        private const val CLIPBOARD_TTL_MILLIS = 30 * 60 * 1000L
+    }
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null)
     init {
         synchronized(schemaLock) {
@@ -32,6 +35,11 @@ class LocalStore(file: File) : AutoCloseable {
                 if (db.version < 2) {
                     db.execSQL("CREATE TABLE IF NOT EXISTS wubi_frequency(input_code TEXT NOT NULL,source_code TEXT NOT NULL,source_text TEXT NOT NULL,text TEXT NOT NULL,score REAL NOT NULL,updated_at INTEGER NOT NULL,custom INTEGER NOT NULL,PRIMARY KEY(input_code,source_code,source_text,text))")
                     db.version = 2
+                }
+                if (db.version < 3) {
+                    db.execSQL("ALTER TABLE clipboard_history ADD COLUMN copied_at INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE clipboard_history SET copied_at=?", arrayOf(now()))
+                    db.version = 3
                 }
                 db.setTransactionSuccessful()
             } finally { db.endTransaction() }
@@ -148,16 +156,30 @@ class LocalStore(file: File) : AutoCloseable {
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
-    @Synchronized fun clipboardHistory(): List<ClipboardEntry> = db.rawQuery(
-        "SELECT id,text FROM clipboard_history ORDER BY id DESC LIMIT 10", null
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(ClipboardEntry(cursor.getLong(0), cursor.getString(1))) } }
+    @Synchronized fun clipboardHistory(): List<ClipboardEntry> {
+        val time = now()
+        return db.rawQuery(
+            "SELECT id,text FROM clipboard_history WHERE copied_at>? AND copied_at<=? ORDER BY id DESC LIMIT 10",
+            arrayOf((time - CLIPBOARD_TTL_MILLIS).toString(), time.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(ClipboardEntry(cursor.getLong(0), cursor.getString(1))) } }
+    }
 
-    @Synchronized fun recordClipboard(text: String, sensitive: Boolean = false) {
-        if (sensitive || text.isBlank()) return
+    @Synchronized fun purgeExpiredClipboardHistory() {
+        val time = now()
+        db.execSQL("DELETE FROM clipboard_history WHERE copied_at<=? OR copied_at>?",
+            arrayOf(time - CLIPBOARD_TTL_MILLIS, time))
+    }
+
+    @Synchronized fun recordClipboard(text: String, sensitive: Boolean = false, copiedAt: Long = now()) {
+        val time = now()
+        if (sensitive || text.isBlank() || copiedAt <= 0 || copiedAt <= time - CLIPBOARD_TTL_MILLIS || copiedAt > time) return
         db.beginTransaction()
         try {
-            db.execSQL("DELETE FROM clipboard_history WHERE text=?", arrayOf(text))
-            db.execSQL("INSERT INTO clipboard_history(text) VALUES(?)", arrayOf(text))
+            db.execSQL("DELETE FROM clipboard_history WHERE text=? AND copied_at<?", arrayOf(text, copiedAt))
+            db.execSQL(
+                "INSERT INTO clipboard_history(text,copied_at) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM clipboard_history WHERE text=?)",
+                arrayOf(text, copiedAt, text)
+            )
             db.execSQL("DELETE FROM clipboard_history WHERE id NOT IN (SELECT id FROM clipboard_history ORDER BY id DESC LIMIT 10)")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }

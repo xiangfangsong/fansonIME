@@ -48,7 +48,7 @@ object WubiFrequencyChecks {
                 check(migrated.frequencyRecords().single().key.inputCode == "a")
             }
             SQLiteDatabase.openDatabase(fixture.path, null, SQLiteDatabase.OPEN_READONLY).use {
-                check(it.version == 2)
+                check(it.version == 3)
                 it.rawQuery("PRAGMA integrity_check", null).use { result -> check(result.moveToFirst() && result.getString(0) == "ok") }
             }
             passed += "frequency_version1_fixture_migration_retains_all_personal_data"

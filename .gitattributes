@@ -5,6 +5,8 @@ gradlew text eol=lf
 # Pinned source data and runtime assets must retain their exact checksum bytes.
 third_party/** -text
 app/src/main/assets/** -text
+tools/wubi_sources.json text eol=lf
+tools/wubi_place_names.txt text eol=lf
 
 *.png binary
 *.db binary

@@ -23,6 +23,11 @@ wubi_audit = json.loads((ROOT / 'third_party/wubi/coverage.json').read_text(enco
 assert wubi_audit['base_entries'] + wubi_audit['added_entries'] == info['wubi_entries']
 assert hashlib.sha256((ROOT / 'tools/wubi_sources.json').read_bytes()).hexdigest() == info['wubi_supplement']['source_config_sha256'] == wubi_audit['source_config_sha256']
 assert all(len(code) == 4 for code in wubi_audit['changed_first_candidates'])
+place_names_path = json.loads((ROOT / 'tools/wubi_sources.json').read_text(encoding='utf-8'))['place_names']
+place_names = (ROOT / place_names_path).read_bytes()
+place_report = wubi_audit['place_names']
+assert hashlib.sha256(place_names).hexdigest() == place_report['sha256']
+assert place_report['selected_words'] == place_report['added_entries'] + place_report['already_present']
 with sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=True) as wubi:
     # The runtime exact query returns at most 200 rows. Vocabulary growth must
     # not silently make full-code entries unreachable behind that boundary.
@@ -30,6 +35,13 @@ with sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=Tr
     for code, text in {'tmwy': '微信', 'mprd': '迪拜', 'fwpg': '支付宝', 'ymqr': '高铁', 'watc': '人工智能'}.items():
         assert wubi.execute('SELECT 1 FROM entries WHERE code=? AND text=?', (code, text)).fetchone(), code
     assert wubi.execute("SELECT text FROM entries WHERE code='tmwy' ORDER BY weight DESC,text LIMIT 1").fetchone()[0] == '微信'
+    names = {name for line in place_names.decode('utf-8').splitlines()
+             for name in line.partition('#')[0].split()}
+    assert len(names) == place_report['selected_words']
+    assert names <= {text for (text,) in wubi.execute('SELECT DISTINCT text FROM entries')}
+    for code, first, second in [('rajf', '撒野', '拱墅'), ('wtsy', '叙述', '余杭')]:
+        assert wubi.execute('SELECT text FROM entries WHERE code=? ORDER BY weight DESC,text LIMIT 2',
+                            (code,)).fetchall() == [(first,), (second,)]
     # Every original row is retained, including its exact weight and stem.
     in_data = False
     for line in (ROOT / 'third_party/wubi86.dict.yaml').read_text(encoding='utf-8-sig').splitlines():

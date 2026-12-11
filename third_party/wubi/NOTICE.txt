@@ -1,4 +1,4 @@
-FansonIME 五笔常用词补充（2026-11-22）
+FansonIME 五笔常用词补充（更新于 2026-12-11）
 
 原 Rime wubi86 记录、编码、权重与作者声明保留；完整取码及其派生编码
 继续遵循 Rime 码表的 LGPL-3.0，随包保留 RIME-AUTHORS、LGPL 与 GPL。
@@ -14,3 +14,7 @@ FansonIME 修改：筛选至多 250,000 个 2～8 字高频词；原词保持不
 源码中的 tools/wubi_sources.json 配置来源与人工取码，tools/wubi_builder.py
 及 tools/prepare_data.py 可离线重建，third_party/wubi/coverage.json 保留审计。
 本说明不替代各来源的完整许可，也不将第三方数据改为项目 Apache-2.0。
+
+2026-12-11：tools/wubi_place_names.txt 为 FansonIME 人工编选的地名清单，
+适用项目 Apache-2.0，未引入额外地名数据库。保留已有词面和权重，
+新增五笔86编码的取码和派生产物继续遵循上述 Rime 许可边界。
