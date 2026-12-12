@@ -41,6 +41,9 @@ import java.io.File
 /** Run only on a disposable emulator. No existing user clip is read or retained. */
 class SmokeInstrumentation : Instrumentation() {
     private val passed = mutableListOf<String>()
+    private val letterKeyboards = InputLanguage.entries.filterNot { it == InputLanguage.HANDWRITING }
+    private var handwritingOnly = false
+    private var includeHandwriting = false
     private var sharedInputOnly = false
     private var includeSharedInput = false
     private var lexiconHanjaOnly = false
@@ -55,6 +58,8 @@ class SmokeInstrumentation : Instrumentation() {
     private var calculatorOnly = false
     private var includeCalculator = false
     override fun onCreate(arguments: Bundle?) {
+        handwritingOnly = arguments?.getString("focus") == "handwriting"
+        includeHandwriting = handwritingOnly || arguments?.getString("focus") == null
         sharedInputOnly = arguments?.getString("focus") == "shared_input"
         includeSharedInput = sharedInputOnly || arguments?.getString("focus") == null
         lexiconHanjaOnly = arguments?.getString("focus") == "lexicon_hanja"
@@ -72,6 +77,13 @@ class SmokeInstrumentation : Instrumentation() {
     }
     override fun onStart() {
         try {
+            if (includeHandwriting) {
+                passed += HandwritingChecks.run(this)
+                if (handwritingOnly) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
             if (includeCalculator) {
                 passed += CalculatorChecks.run(this)
                 if (calculatorOnly) {
@@ -428,8 +440,8 @@ class SmokeInstrumentation : Instrumentation() {
             runOnMainSync {
                 val menu = windows().filterIsInstance<android.widget.LinearLayout>().first { visible(it) && it.contentDescription == "输入语言列表" }
                 val items = (0 until menu.childCount).map { menu.getChildAt(it) as Button }
-                check(items.map { it.text.toString() } == listOf("English", "五笔86", "全拼26键", "한국어"))
-                check(items.map { it.isSelected } == listOf(false, true, false, false))
+                check(items.map { it.text.toString() } == listOf("English", "五笔86", "全拼26键", "中文手写", "한국어"))
+                check(items.filter { it.isSelected }.map { it.text.toString() } == listOf("五笔86"))
             }
             screenshot("31-language-selector")
             screenshot("40-language-menu-0.3.2")
@@ -619,7 +631,7 @@ class SmokeInstrumentation : Instrumentation() {
             runOnMainSync { editor.setText("") }; refreshKeyboard()
             val defaultLanguageSpinner = allViews(activity.window.decorView).filterIsInstance<android.widget.Spinner>().first { it.contentDescription == "默认语言" }
             runOnMainSync {
-                check((0 until defaultLanguageSpinner.count).map { defaultLanguageSpinner.getItemAtPosition(it).toString() } == listOf("English", "五笔86", "全拼26键", "한국어"))
+                check((0 until defaultLanguageSpinner.count).map { defaultLanguageSpinner.getItemAtPosition(it).toString() } == listOf("English", "五笔86", "全拼26键", "中文手写", "한국어"))
                 check(defaultLanguageSpinner.selectedItemPosition == InputLanguage.entries.indexOf(InputLanguage.WUBI))
                 defaultLanguageSpinner.setSelection(InputLanguage.entries.indexOf(InputLanguage.KOREAN))
             }
@@ -909,7 +921,10 @@ class SmokeInstrumentation : Instrumentation() {
             checkCandidateArea(false)
             InputLanguage.entries.forEach { language ->
                 chooseLanguage(language)
-                runOnMainSync { check(findButtonOnMain("空格").text.toString() == "␣ ${language.label}") }
+                runOnMainSync {
+                    val label = if (language == InputLanguage.HANDWRITING) "" else "␣ ${language.label}"
+                    check(findButtonOnMain("空格").text.toString() == label)
+                }
                 click("符号")
                 await { findButton("返回键盘") != null }
                 checkCandidateArea(false)
@@ -921,11 +936,11 @@ class SmokeInstrumentation : Instrumentation() {
                 click("空格"); await { editor.text.toString() == beforeSpace + " " }
                 if (language == InputLanguage.WUBI) screenshot("35-symbol-space-0.3.1")
                 click("返回键盘")
-                await { findButton("␣ ${language.label}") != null }
+                await { keyboardVisible(language) }
             }
             passed += "space_language_label_only_on_keyboard_symbol_space_in_all_languages"
             setToggle("显示顶部数字行", false) // Existing !/? regressions explicitly exercise the hidden-row mode.
-            InputLanguage.entries.forEach { language ->
+            letterKeyboards.forEach { language ->
                 chooseLanguage(language)
                 val comma = if (language == InputLanguage.WUBI || language == InputLanguage.PINYIN) "，" else ","
                 val period = if (language == InputLanguage.WUBI || language == InputLanguage.PINYIN) "。" else "."
@@ -957,6 +972,7 @@ class SmokeInstrumentation : Instrumentation() {
                     InputLanguage.PINYIN -> "56-pinyin-punctuation-0.5.0"
                     InputLanguage.ENGLISH -> "37-english-punctuation-0.3.1"
                     InputLanguage.KOREAN -> "38-korean-punctuation-0.3.1"
+                    InputLanguage.HANDWRITING -> error("Handwriting uses a separate keyboard")
                 })
             }
             passed += "all_languages_punctuation_hints_above_primary_short_tap_and_real_long_press"
@@ -1244,7 +1260,7 @@ class SmokeInstrumentation : Instrumentation() {
                 runOnMainSync { editor.setText("") }; refreshKeyboard()
                 click("符号"); await { findButton("返回键盘") != null }
                 reveal("……"); tap("……")
-                await { editor.text.toString() == "……" && findButton("␣ ${language.label}") != null }
+                await { editor.text.toString() == "……" && keyboardVisible(language) }
                 check(findButton("返回键盘") == null)
                 checkCandidateArea(false)
             }
@@ -1273,7 +1289,7 @@ class SmokeInstrumentation : Instrumentation() {
                 reveal("\$"); click("\$"); reveal("^"); click("^")
                 await { editor.text.toString() == "\$^" }
                 runOnMainSync { check(windows().filterIsInstance<SymbolPanel>().single { visible(it) }.selectedCategory == "英文") }
-                click("返回键盘"); await { findButton("␣ ${language.label}") != null }
+                click("返回键盘"); await { keyboardVisible(language) }
             }
             passed += "symbol_auto_return_disabled_persists_and_all_languages_keep_category_for_continuous_input"
             for (enabled in listOf(false, true)) {
@@ -1682,7 +1698,7 @@ class SmokeInstrumentation : Instrumentation() {
                 return correct
             }
             row(true)
-            for (language in InputLanguage.entries) {
+            for (language in letterKeyboards) {
                 chooseLanguage(language); clear()
                 runOnMainSync {
                     val row = windows().filterIsInstance<android.widget.LinearLayout>().first { visible(it) && it.contentDescription == "数字行" }
@@ -1700,7 +1716,7 @@ class SmokeInstrumentation : Instrumentation() {
                 await { editor.text.toString() == if (language == InputLanguage.WUBI || language == InputLanguage.PINYIN) "！@#$%^&*（）" else "!@#$%^&*()" }
             }
             passed += "all_languages_number_row_pc_mapping_short_digits_and_long_symbols_ui"
-            for (language in InputLanguage.entries) {
+            for (language in letterKeyboards) {
                 chooseLanguage(language); clear()
                 val prefix = if (language == InputLanguage.WUBI || language == InputLanguage.PINYIN) "！" else "!"
                 longPress("1"); await { editor.text.toString() == prefix }
@@ -1718,13 +1734,14 @@ class SmokeInstrumentation : Instrumentation() {
                     InputLanguage.PINYIN -> findText("拼音：ni") != null
                     InputLanguage.ENGLISH -> findText("英文：app") != null
                     InputLanguage.KOREAN -> editor.text.toString() == "가"
+                    InputLanguage.HANDWRITING -> false
                 } }
                 longPress("2"); await { editor.text.toString() == result }
             }
             passed += "number_long_press_resolves_wubi_candidate_english_word_and_korean_composition_ui"
             for (enabled in listOf(true, false)) {
                 row(enabled)
-                for (language in InputLanguage.entries) {
+                for (language in letterKeyboards) {
                     chooseLanguage(language); clear()
                     val chinese = language == InputLanguage.WUBI || language == InputLanguage.PINYIN
                     val comma = if (chinese) "，" else ","
@@ -2286,7 +2303,13 @@ class SmokeInstrumentation : Instrumentation() {
             shown
         }
         click(language.label)
-        await { findButton("␣ ${language.label}") != null }
+        await { keyboardVisible(language) }
+    }
+    private fun keyboardVisible(language: InputLanguage): Boolean {
+        if (language != InputLanguage.HANDWRITING) return findButton("␣ ${language.label}") != null
+        var shown = false
+        runOnMainSync { shown = windows().any { visible(it) && it.contentDescription == "中文手写板" } }
+        return shown
     }
     private fun await(condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 8000

@@ -22,7 +22,11 @@
     "wubi_roots.json": "535d19f37bd135d3f01b3a3108dcc350557fc49221aa32356187e5897657aff1",
     "pronunciation.db": "73d9fe3744b72d96e23838c4189f6a014afb1fbf7ae3544cd8f17416ae4d622c",
     "pinyin.db": "93b742f7b2d43c92cb40ec3a3aab315a8126795b4598cccc905932b49f4fdefd",
-    "hanja.db": "52493ad419abe75d0c4d27ff101a6d4b933079778685e071fc130cf16e6fd667"
+    "hanja.db": "52493ad419abe75d0c4d27ff101a6d4b933079778685e071fc130cf16e6fd667",
+    "handwriting.bin": "ef23262ec201c06e4f9018c4056888d4d4c6f3971ef587e4255280749cf0a5f7",
+    "handwriting-scripts.tsv": "155cfdbbf7a568cd847d93e48ac095cb77c23964e80fb0a3b95e15804e4b8697",
+    "licenses/HANDWRITING-ARPHICPL.txt": "3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d",
+    "licenses/HANDWRITING-NOTICE.txt": "c0c5b23ca231c6ae67e04e0b9642badb2eba2d846cbfff507bb2883f123f90b6"
   },
   "traditional_mappings": 53076,
   "english_words": 46717,
@@ -72,5 +76,9 @@
     "reverse_alias_entries": 167874,
     "reverse_alias_limit": 64,
     "reverse_alias_overflow_words": 0
+  },
+  "handwriting": {
+    "revision": "bddc96d41bef78427ed0e034e9f7e31d71fd1b92",
+    "glyphs": 9574
   }
 }

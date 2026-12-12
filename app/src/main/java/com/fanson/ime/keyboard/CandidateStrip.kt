@@ -23,8 +23,12 @@ class CandidateStrip(
     private val normalPool = mutableListOf<Button>()
     private var candidates: List<Candidate> = emptyList()
     private var readings = false
+    private var fitReadings = false
     private val measureProbe by lazy {
         candidateButton(ui, Candidate("", ""), false) {}.apply { layoutParams = LayoutParams(-2, -1) }
+    }
+    private val readingProbe by lazy {
+        candidateButton(ui, Candidate("", ""), true) {}.apply { layoutParams = LayoutParams(-2, -1) }
     }
     private var arrow: Button? = null
     private var hint: View? = null
@@ -46,17 +50,22 @@ class CandidateStrip(
 
     init { contentDescription = "候选栏"; clipChildren = true; clipToPadding = true }
 
-    fun submit(candidates: List<Candidate>, expanded: Boolean, emptyHint: String, composition: String = "", readings: Boolean = false) {
+    fun submit(candidates: List<Candidate>, expanded: Boolean, emptyHint: String, composition: String = "",
+               readings: Boolean = false, fitReadings: Boolean = false) {
         revision++
         reportedOverflow = null
-        if (candidates.isNotEmpty() && this.candidates === candidates && this.readings == readings && composingLabel.text.toString() == composition) {
+        if (candidates.isNotEmpty() && this.candidates === candidates && this.readings == readings &&
+            this.fitReadings == fitReadings && composingLabel.text.toString() == composition) {
             this.expanded = expanded
             updateArrow()
             requestLayout()
             return
         }
         this.candidates = candidates
+        if (this.readings != readings) normalPool.forEach { it.tag = null }
         this.readings = readings
+        this.fitReadings = fitReadings
+        val scrollReadings = readings && !fitReadings
         plan = CandidateRowPlan(emptyList(), false)
         removeAllViews(); buttons.clear(); arrow = null; hint = null; readingScroll = null
         this.expanded = expanded
@@ -68,7 +77,7 @@ class CandidateStrip(
                 isSingleLine = true; ellipsize = TextUtils.TruncateAt.END
             }.also { addView(it) }
         } else {
-            val readingContent = if (readings) ui.row() else null
+            val readingContent = if (scrollReadings) ui.row() else null
             if (readingContent != null) {
                 readingScroll = HorizontalScrollView(context).apply {
                     isHorizontalScrollBarEnabled = false
@@ -76,15 +85,12 @@ class CandidateStrip(
                     addView(readingContent)
                 }.also { addView(it) }
             }
-            if (readings) candidates.forEachIndexed { index, candidate ->
+            if (readingContent != null) candidates.forEachIndexed { index, candidate ->
                 val button = candidateButton(ui, candidate, readings) {
                     select(candidate)
-                }.apply {
-                    visibility = if (readings) VISIBLE else GONE
                 }
                 buttons += button
-                if (readingContent != null) readingContent.addView(button, LinearLayout.LayoutParams(-2, context.dp(44)).apply { marginEnd = if (index < candidates.lastIndex) gap else 0 })
-                else addView(button)
+                readingContent.addView(button, LinearLayout.LayoutParams(-2, context.dp(44)).apply { marginEnd = if (index < candidates.lastIndex) gap else 0 })
             }
             arrow = ui.iconButton(
                 if (expanded) R.drawable.ic_collapse_candidates else R.drawable.ic_expand_candidates,
@@ -92,7 +98,7 @@ class CandidateStrip(
             ) { if (this.expanded) collapse() else expand() }.also {
                 it.visibility = GONE
                 it.layoutParams = LayoutParams(-2, -1)
-                if (readings) addView(it)
+                if (scrollReadings) addView(it)
             }
         }
         requestLayout()
@@ -106,7 +112,7 @@ class CandidateStrip(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = resolveSize(context.dp(44), heightMeasureSpec)
-        val natural = if (readings) buttons.map {
+        val natural = if (readingScroll != null) buttons.map {
             it.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
             it.measuredWidth
         } else emptyList()
@@ -133,10 +139,13 @@ class CandidateStrip(
             return
         }
         plan = CandidateRowLayout.plan(candidates.size, candidateWidth, arrowWidth, gap) { index ->
-            val label = candidateLabel(candidates[index])
-            if (measureProbe.text.toString() != label) measureProbe.text = label
-            measureProbe.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
-            measureProbe.measuredWidth
+            val candidate = candidates[index]
+            val probe = if (readings) readingProbe.apply { bindCandidate(ui, candidate, true) } else measureProbe.apply {
+                val label = candidateLabel(candidate)
+                if (text.toString() != label) text = label
+            }
+            probe.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+            probe.measuredWidth
         }
         while (buttons.size > plan.widths.size) removeViewInLayout(buttons.removeAt(buttons.lastIndex))
         for (index in plan.widths.indices) {
@@ -150,7 +159,7 @@ class CandidateStrip(
                     addViewInLayout(cell, beforeArrow, cell.layoutParams, true)
                 }
             }
-            if (button.tag !== candidates[index]) button.bindCandidate(ui, candidates[index], false)
+            if (button.tag !== candidates[index]) button.bindCandidate(ui, candidates[index], readings)
         }
         arrow?.takeIf { it.parent == null }?.let { addViewInLayout(it, -1, it.layoutParams, true) }
         buttons.forEachIndexed { index, button ->
@@ -178,7 +187,7 @@ class CandidateStrip(
     }
 
     private fun createNormalButton(index: Int, candidate: Candidate): Button =
-        candidateButton(ui, candidate, false) { (normalPool[index].tag as? Candidate)?.let(select) }
+        candidateButton(ui, candidate, readings) { (normalPool[index].tag as? Candidate)?.let(select) }
             .apply { layoutParams = LayoutParams(-2, -1) }
 
     private fun reportOverflow() {

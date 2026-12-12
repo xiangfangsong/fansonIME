@@ -1,0 +1,13 @@
+{
+  "upstream": "https://github.com/skishore/makemeahanzi",
+  "revision": "bddc96d41bef78427ed0e034e9f7e31d71fd1b92",
+  "graphics_git_blob": "ef25a9208f7c4daf942d6f12be0a0f85075d140a",
+  "graphics_sha256": "a28c478b5178e98f67f510b2d52fde08a69dc664654ef43498253b9b764d46ee",
+  "opencc_revision": "556ed22496d650bd0b13b6c163be9814637970ae",
+  "opencc_sha256": {
+    "STCharacters.txt": "ed1d268e0ad028511dcf5b0089faed0a980ad332449ec11d481ceefde6879f41",
+    "TSCharacters.txt": "6b5a0a799bea2bb22c001f635eaa3fc2904310f0c08addbff275477a80ecf09a"
+  },
+  "license_file_sha256": "3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d",
+  "medians_sha256": "72affa0041420d4019932c9a03eca350d9770380499a963d5aca8072c7045e0f"
+}

@@ -5,12 +5,14 @@ import json
 import sqlite3
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from prepare_handwriting_data import check_handwriting_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app/src/main/assets"
 info = json.loads((ASSETS / "data_info.json").read_text(encoding="utf-8"))
 for name, expected in info["assets"].items():
     assert hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() == expected, name
+handwriting_glyphs = check_handwriting_assets(info)
 db = sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=True)
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("SELECT count(*) FROM entries").fetchone()[0] == info["wubi_entries"]
@@ -149,4 +151,4 @@ for service in manifest.findall("application/service"):
 for mode in ET.parse(ROOT / "app/src/main/res/xml/data_extraction_rules.xml").getroot():
     domains = {node.attrib["domain"] for node in mode.findall("exclude")}
     assert {"root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref"} <= domains
-print(f"PASS: {info['wubi_entries']} Wubi entries; {info['pinyin']['entries']} Pinyin index entries; 25 abbreviated-code preferences; {len(emoji)} emoji sequences; checksums; licenses; privacy manifest; backup exclusions")
+print(f"PASS: {info['wubi_entries']} Wubi entries; {info['pinyin']['entries']} Pinyin index entries; 25 abbreviated-code preferences; {handwriting_glyphs} handwriting glyphs; {len(emoji)} emoji sequences; checksums; licenses; privacy manifest; backup exclusions")

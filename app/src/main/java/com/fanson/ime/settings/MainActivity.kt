@@ -256,7 +256,7 @@ class MainActivity : Activity() {
         }.setNegativeButton("关闭", null).show()
     }
     private fun showLicenses() {
-        val names = arrayOf("HANJA-NOTICE.txt", "LIBHANGUL-HANJA-LICENSE.txt", "WUBI-SUPPLEMENT-NOTICE.txt", "RIME-AUTHORS.txt", "RIME-LGPL-3.0.txt", "GPL-3.0.txt", "UNICODE-LICENSE.txt", "COMPLETION-NOTICE.txt", "OPENCC-AUTHORS.txt", "OPENCC-LICENSE.txt", "CC-BY-SA-4.0.txt", "FREQUENCYWORDS-README.md", "WUBI-ROOTS-NOTICE.txt", "ARPHICPL.TXT", "FONT-COPYRIGHT.txt", "UPSTREAM-FONT-CHANGES.adoc", "PRONUNCIATION-NOTICE.txt", "pinyin-data-MIT.txt", "phrase-pinyin-data-MIT.txt", "PINYIN-NOTICE.txt", "PINYIN-CC-BY-4.0.txt", "PINYIN-LICENSE-SCOPE.md", "PINYIN-UPSTREAM-NOTICE.md", "THUOCL-MIT.txt")
+        val names = arrayOf("HANDWRITING-NOTICE.txt", "HANDWRITING-ARPHICPL.txt", "HANJA-NOTICE.txt", "LIBHANGUL-HANJA-LICENSE.txt", "WUBI-SUPPLEMENT-NOTICE.txt", "RIME-AUTHORS.txt", "RIME-LGPL-3.0.txt", "GPL-3.0.txt", "UNICODE-LICENSE.txt", "COMPLETION-NOTICE.txt", "OPENCC-AUTHORS.txt", "OPENCC-LICENSE.txt", "CC-BY-SA-4.0.txt", "FREQUENCYWORDS-README.md", "WUBI-ROOTS-NOTICE.txt", "ARPHICPL.TXT", "FONT-COPYRIGHT.txt", "UPSTREAM-FONT-CHANGES.adoc", "PRONUNCIATION-NOTICE.txt", "pinyin-data-MIT.txt", "phrase-pinyin-data-MIT.txt", "PINYIN-NOTICE.txt", "PINYIN-CC-BY-4.0.txt", "PINYIN-LICENSE-SCOPE.md", "PINYIN-UPSTREAM-NOTICE.md", "THUOCL-MIT.txt")
         AlertDialog.Builder(this).setTitle("第三方数据许可").setItems(names) { _, i ->
             val scroll = ScrollView(this)
             scroll.addView(ui.text(assets.open("licenses/${names[i]}").bufferedReader().use { it.readText() }, 12f))

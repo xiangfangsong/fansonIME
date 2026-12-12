@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.7.0 中文手写的 `HandwritingBoard` 和 `HandwritingController` 负责画线、请求、候选和失效。独立串行线程按需加载模板及查询读音。服务接入现有候选区域与宿主提交，五笔/全拼继续使用 IME worker，英文/韩语继续在主线程处理。见 [手写维护](HANDWRITING.md)。
+
 0.6.2 由主线程 `CalculatorPreview` 处理有界的 `InputConnection` 读取、位置预测、防抖及候选失效。`Arithmetic` 是纯 Kotlin 求值器。服务在现有编辑发布完成后让计算器调度预览，保留中文 worker 的提交顺序。
 
 0.6.1 将转换方向放入不可变目标，纯 Kotlin 规则按码点识别韩文或汉字；worker 反查索引及构建期别名。继续复用原控制器的会话/请求/位置核对，服务只显示方向标签并经既有链路提交。不改变普通韩语主线程组字、其他引擎及线程协议。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
@@ -19,7 +21,8 @@ flowchart TD
     Android[Android 输入法框架] --> Service[FansonInputMethodService]
     Service --> Policy[EditorPolicy]
     Service --> Views[keyboard 原生 View 组件]
-    Service --> Engines[InputEngine 与四种引擎]
+    Service --> Engines[五笔、全拼、英文与韩语引擎]
+    Service --> Ink[中文手写控制器]
     Engines --> Contracts[Lexicon / PronunciationLexicon]
     WubiRepo[WubiRepository] -. 实现 .-> Contracts
     ReadingRepo[PronunciationRepository] -. 实现 .-> Contracts
@@ -37,6 +40,7 @@ flowchart TD
 | --- | --- | --- |
 | `ime` | `FansonInputMethodService` 编排输入、线程、编辑器、面板及生命周期；`EditorPolicy` 判断字段 | 目前编排与大部分面板 View 构建仍集中在服务中 |
 | `engine` | 五笔、英文、韩语；候选与结果契约；简繁、读音规则及语言枚举 | 纯 Kotlin 规则，不直接操作 View、Context 或 InputConnection |
+| `handwriting` | 手写板、独立识别器、会话内笔迹及三档输出 | 手写线程只处理本地识别与读音，宿主编辑由服务执行 |
 | `data` | `LocalStore`、同文件内的 `WubiRepository`、`PronunciationRepository` | Android SQLite 与 assets 适配；实现引擎查询接口 |
 | `keyboard` | `Ui`/`Palette`、候选布局与按钮、符号页、emoji 分类条、语言弹层、字根卡片 | 接收回调；宿主编辑仍由服务执行 |
 | `emoji` | JSON 加载、分类搜索、常用排序 | 网格和搜索状态在服务内，不在仓库中 |

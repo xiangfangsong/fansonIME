@@ -1,5 +1,7 @@
 # 数据与隐私
 
+中文手写从 APK 读取 9,574 个笔画模板和 OpenCC 双向单字映射。笔迹只留在会话内存，个人库仅保存 `handwriting_output` 档位及现有语言偏好。资源许可、生成与校验见 [手写维护](HANDWRITING.md)。
+
 0.6.1 仅将内置 hanja.db 升为 schema 2：原 entries 内容保持，增加汉字反查索引及 167,874 条 reverse_aliases。复用锁定 OpenCC 数据在构建期生成别名，溢出整词跳过并审计。运行副本仍按新资源哈希生成并校验；个人库、备份、权限、网络与日志边界保持，不迁移或清空个人数据。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
 
 0.6.0 五笔内置库扩为 355,727 条，原始记录与 schema 保留，补充配置在 `tools/wubi_sources.json`、审计在 `third_party/wubi/coverage.json`。新增独立只读 `hanja.db`（266,569 条），固定 libhangul 源/压缩哈希、文件内 BSD-3-Clause 许可；运行副本已有文件也校验，按需加载失败只影响转换。目标/候选仅内存保存，不保存转换历史；密码不开放转换，隐私学习标志下不持久化。个人库、备份格式、权限与网络边界不变。结构、重建及限制见 [维护说明](LEXICON_AND_HANJA.md)。

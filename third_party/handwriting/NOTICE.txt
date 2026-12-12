@@ -1,0 +1,25 @@
+FansonIME Chinese handwriting data
+
+Stroke geometry originates from Make Me a Hanzi by Shaunak Kishore and its contributors.
+The original graphics.txt is derived from Arphic PL KaitiM GB and Arphic PL UKai.
+Copyright (C) 1999 Arphic Technology Co., Ltd. The original Arphic Public License
+is provided unaltered in ARPHICPL.txt (in the APK: HANDWRITING-ARPHICPL.txt).
+The graphics derivatives below are distributed under this same license.
+
+FansonIME, 2026-12-12: extracted the Unicode character and stroke medians from
+graphics.txt, omitted the outline paths, and recorded the changes in the first
+line of graphics-medians.jsonl.gz. For handwriting.bin we resampled each median
+to five points, inverted the vertical axis, and quantized the coordinates. This
+data file embeds a change notice after its format identifier. The recognition
+engine is independently implemented. Dictionary text from Make Me a Hanzi is
+outside this data set.
+
+Source and reproducible modifications:
+https://github.com/skishore/makemeahanzi/tree/bddc96d41bef78427ed0e034e9f7e31d71fd1b92
+https://gitee.com/xiangfangsong/fanson-ime/tree/main/third_party/handwriting
+tools/prepare_handwriting_data.py and third_party/handwriting/sources.json.
+
+The separate handwriting-scripts.tsv is generated from OpenCC STCharacters.txt
+and TSCharacters.txt at revision 556ed22496d650bd0b13b6c163be9814637970ae,
+retaining single-character mappings. OpenCC LICENSE and AUTHORS are provided
+with the sources and in the APK. The OpenCC data uses Apache License 2.0.

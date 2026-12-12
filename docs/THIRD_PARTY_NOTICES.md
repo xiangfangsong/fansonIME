@@ -1,5 +1,10 @@
 # 第三方数据与构建工具
 
+## 0.7.0 中文手写
+
+- 笔画中线来自 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi/tree/bddc96d41bef78427ed0e034e9f7e31d71fd1b92) 的 `graphics.txt`，源自 Arphic PL KaitiM GB 与 Arphic PL UKai，遵循 **Arphic Public License**。源轨迹只提取汉字和笔画中线，二进制转换为等距坐标采样。源文件及二进制内含修改说明，来源、复现方式和哈希见 [`third_party/handwriting/`](../third_party/handwriting)。APK 随包提供 `HANDWRITING-ARPHICPL.txt` 和 `HANDWRITING-NOTICE.txt`。
+- 单字简繁使用既有 OpenCC revision `556ed22496d650bd0b13b6c163be9814637970ae` 的 `STCharacters.txt` 与 `TSCharacters.txt`。映射数据遵循 Apache-2.0，复用 APK 的 OpenCC LICENSE/AUTHORS。识别器为独立实现。
+
 ## 0.6.1 韩汉反查别名
 
 复用本仓库已锁定的 OpenCC `STCharacters.txt`、`STPhrases.txt`（Apache-2.0）关系，为 BSD-3-Clause 韩语词典生成简体及 NFC 兼容字形别名，没有引入 OpenCC 程序代码或新来源版本。保留原词及读音；不改变原 libhangul 词典许可。生成说明在 `third_party/hanja/NOTICE.txt`，APK 内同步 `HANJA-NOTICE.txt`，完整 OpenCC LICENSE/AUTHORS 继续随包分发。别名来源哈希和数量见 `third_party/hanja/reverse-coverage.json`；原锁记录不变。

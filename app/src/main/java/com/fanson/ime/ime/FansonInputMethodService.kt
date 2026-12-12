@@ -38,6 +38,11 @@ import com.fanson.ime.engine.TraditionalConverter
 import com.fanson.ime.engine.InputLanguage
 import com.fanson.ime.engine.KoreanEngine
 import com.fanson.ime.engine.PinyinEngine
+import com.fanson.ime.handwriting.HandwritingBoard
+import com.fanson.ime.handwriting.HandwritingController
+import com.fanson.ime.handwriting.HandwritingEditorKeys
+import com.fanson.ime.handwriting.HandwritingOutput
+import com.fanson.ime.handwriting.addHandwritingKeyboard
 import com.fanson.ime.keyboard.Palette
 import com.fanson.ime.keyboard.KeyboardShortcuts
 import com.fanson.ime.keyboard.HapticFeedback
@@ -75,6 +80,8 @@ class FansonInputMethodService : InputMethodService() {
     private lateinit var store: LocalStore
     private lateinit var languagePreferences: LanguagePreferences
     private lateinit var clipboard: ClipboardController
+    private lateinit var handwriting: HandwritingController
+    private var handwritingBoard: HandwritingBoard? = null
     private lateinit var ui: Ui
     private var root: LinearLayout? = null
     private var candidateRow: CandidateStrip? = null
@@ -96,6 +103,8 @@ class FansonInputMethodService : InputMethodService() {
     private val pinyin get() = activeLanguage == InputLanguage.PINYIN
     private val english get() = language == InputLanguage.ENGLISH
     private val korean get() = language == InputLanguage.KOREAN
+    private val handwritingMode get() = language == InputLanguage.HANDWRITING
+    private val showingHandwriting get() = handwritingMode && panel == "keyboard" && !password
     private var koreanShift = false
     private var languagePopup: LanguagePopup? = null
     private var globe: Button? = null
@@ -149,13 +158,24 @@ class FansonInputMethodService : InputMethodService() {
             { expanded = false; renderCandidates(); renderBody() }, ::hint
         )
     }
-    private val displayedCandidates get() = if (hanja.active) hanja.candidates else candidateSnapshot
+    private val displayedCandidates get() = when {
+        showingHandwriting -> handwriting.candidates
+        hanja.active -> hanja.candidates
+        else -> candidateSnapshot
+    }
 
     override fun onCreate() {
         super.onCreate()
         store = LocalStore(this)
         languagePreferences = LanguagePreferences(store)
         clipboard = ClipboardController(this)
+        handwriting = HandwritingController(applicationContext, main) {
+            if (!destroyed && showingHandwriting) {
+                expanded = false
+                handwritingBoard?.invalidate()
+                renderCandidates()
+            }
+        }
         // Stay attached for the lifetime of the default IME service so copies
         // made while the keyboard/panel is hidden can enter the requested history.
         clipboard.observe {
@@ -218,6 +238,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun readSettings() {
+        handwriting.setOutput(HandwritingOutput.fromPreference(store.get("handwriting_output", "ORIGINAL")))
         keyHeight = (store.get("key_height", "48").toIntOrNull() ?: 48).coerceIn(40, 64)
         haptics = store.get("haptic", "false").toBoolean()
         val hapticStrength = HapticFeedback.strength(store.get("haptic_strength", HapticFeedback.DEFAULT_STRENGTH.toString()))
@@ -241,6 +262,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun invalidateSession() {
         hanja.cancel(notify = false)
+        handwriting.clear(notify = false)
         rootCard?.dismiss()
         languagePopup?.dismiss()
         session.incrementAndGet()
@@ -294,6 +316,7 @@ class FansonInputMethodService : InputMethodService() {
                 InputLanguage.PINYIN -> pinyinEngine
                 InputLanguage.ENGLISH -> englishEngine
                 InputLanguage.KOREAN -> koreanEngine
+                InputLanguage.HANDWRITING -> HandwritingEditorKeys
             } ?: return@Runnable
             operation(e)
         }
@@ -643,7 +666,8 @@ class FansonInputMethodService : InputMethodService() {
             }
         }
         val inputPanel = panel == "keyboard" || (panel == "emoji" && emojiSearching)
-        val showCandidates = inputPanel && !password && (hanja.active || (currentCode.isNotEmpty() && (chinese || (english && spelling))))
+        val handwritingCandidates = showingHandwriting && handwriting.hasInk
+        val showCandidates = inputPanel && !password && (handwritingCandidates || hanja.active || (currentCode.isNotEmpty() && (chinese || (english && spelling))))
         val calculation = calculator.suggestion?.takeIf { calculatorAllowed() }
         toolbar?.visibility = if (showCandidates || calculation != null) View.GONE else View.VISIBLE
         calculatorSymbols?.visibility = if (calculation == null) View.GONE else View.VISIBLE
@@ -658,13 +682,25 @@ class FansonInputMethodService : InputMethodService() {
         }
         candidateRow?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         val row = candidateRow ?: return
-        val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
-        val noMatch = when { pinyin -> "无匹配，退格修正 / 回车上屏拼音"; chinese -> wubiEnterAction.noMatchHint; else -> "无匹配，回车提交字母" }
-        row.submit(displayedCandidates, expanded, if (hanja.active) "正在查询${hanja.outputLabel}，再按 한/漢 取消" else noMatch, composition, wubiKeyboard && showingReadings)
+        val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates && !handwritingCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
+        val noMatch = when {
+            handwritingCandidates -> when {
+                handwriting.failed -> "离线手写数据加载失败"
+                handwriting.isPending -> "正在识别笔迹"
+                else -> "请继续书写或撤一笔"
+            }
+            hanja.active -> "正在查询${hanja.outputLabel}，再按 한/漢 取消"
+            pinyin -> "无匹配，退格修正 / 回车上屏拼音"
+            chinese -> wubiEnterAction.noMatchHint
+            else -> "无匹配，回车提交字母"
+        }
+        row.submit(displayedCandidates, expanded, noMatch, composition,
+            readings = handwritingCandidates || (wubiKeyboard && showingReadings), fitReadings = handwritingCandidates)
         updatePronunciationKey()
     }
 
     private fun calculatorAllowed(): Boolean = ready && !destroyed && !emojiSearching && !hanja.active && currentCode.isEmpty() &&
+        !(showingHandwriting && handwriting.hasInk) &&
         (panel == "keyboard" || panel == "numbers" || panel == "symbols")
 
     private fun updatePronunciationKey() {
@@ -690,6 +726,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun select(candidate: Candidate) {
         vibrate()
+        if (showingHandwriting) { handwriting.select(candidate, ::commitText); return }
         if (hanja.active) { hanja.select(candidate); return }
         enqueue({ e ->
             val index = e.candidates.indexOfFirst { it.text == candidate.text && it.code == candidate.code }
@@ -702,6 +739,7 @@ class FansonInputMethodService : InputMethodService() {
         cancelRepeat()
         rememberEmojiCategoryPosition()
         val container = body ?: return
+        handwritingBoard = null
         container.removeAllViews()
         if (expanded && displayedCandidates.isNotEmpty()) { renderExpanded(container); return }
         when (panel) {
@@ -709,7 +747,7 @@ class FansonInputMethodService : InputMethodService() {
             "emoji" -> renderEmoji(container)
             "numbers" -> renderNumbers(container)
             "symbols" -> renderSymbols(container)
-            else -> renderKeyboard(container)
+            else -> if (showingHandwriting) renderHandwriting(container) else renderKeyboard(container)
         }
     }
 
@@ -722,6 +760,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun chooseLanguage(next: InputLanguage) {
         if (next == language) return
+        if (password && next == InputLanguage.HANDWRITING) { hint("密码框不显示手写板"); return }
         resolveThen {
             invalidateSession()
             languagePreferences.recordSelection(language, next)
@@ -775,6 +814,7 @@ class FansonInputMethodService : InputMethodService() {
     }
     private fun switchPanel(next: String) {
         resolveThen {
+            handwriting.clear(notify = false)
             leaveClipboard()
             emojiSearching = false; emojiQuery = ""; emojiPage = 0; expanded = false
             panel = if (panel == next) "keyboard" else next
@@ -786,6 +826,14 @@ class FansonInputMethodService : InputMethodService() {
         }
     }
     private fun leaveClipboard() { releaseClip() }
+
+    private fun renderHandwriting(container: LinearLayout) {
+        handwritingBoard = addHandwritingKeyboard(
+            ui, container, keyHeight, handwriting, { ready && showingHandwriting },
+            { mode -> store.put("handwriting_output", mode.name); handwriting.setOutput(mode) },
+            ::space, deleteButton(icon = true), ui.iconButton(R.drawable.ic_enter, enterLabel(), true, action = ::enter)
+        )
+    }
     private fun releaseClip() {
         clipPreview?.text = ""; clipPreview = null
         clipboardSnapshot = null; clipboardRevealed = false; clipboardExpanded = false
@@ -905,7 +953,9 @@ class FansonInputMethodService : InputMethodService() {
     // Return false from the observer so Button keeps its normal, accessible
     // performClick path. The observer only adds repeat-on-hold behaviour.
     @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun deleteButton(): Button = ui.button("⌫") { deleteKey() }.apply {
+    private fun deleteButton(icon: Boolean = false): Button = (
+        if (icon) ui.iconButton(R.drawable.ic_backspace, "退格", action = ::deleteKey) else ui.button("⌫", action = ::deleteKey)
+    ).apply {
         contentDescription = "退格"
         setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -949,7 +999,7 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderExpanded(container: LinearLayout) {
-        container.addView(ExpandedCandidateList(ui, displayedCandidates, chinese && showingReadings, ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
+        container.addView(ExpandedCandidateList(ui, displayedCandidates, showingHandwriting || (chinese && showingReadings), ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
         container.addView(ui.button("返回键盘") { setCandidatesExpanded(false) }, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
@@ -1165,6 +1215,7 @@ class FansonInputMethodService : InputMethodService() {
         destroyed = true
         calculator.reset()
         invalidateSession()
+        handwriting.close()
         clipboard.stop()
         // The platform's onDestroy invokes onFinishInput. Keep the worker open
         // until those callbacks have finished, and reject further UI work.
