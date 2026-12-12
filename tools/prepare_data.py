@@ -6,7 +6,6 @@ select a new upstream revision; keep the source files and notices with the app.
 import hashlib
 import json
 import re
-import sqlite3
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -28,12 +27,14 @@ def revision(repo, ref):
     return json.loads(download(f"https://api.github.com/repos/{repo}/commits/{ref}"))["sha"]
 
 
-def prepare():
+def prepare(fetch=False):
     VENDOR.mkdir(exist_ok=True)
     ASSETS.mkdir(parents=True, exist_ok=True)
     if LOCK.exists():
         lock = json.loads(LOCK.read_text(encoding="utf-8"))
     else:
+        if not fetch:
+            raise FileNotFoundError(LOCK)
         rime = revision("rime/rime-wubi", "master")
         cldr = revision("unicode-org/cldr", "release-46")
         lock = {"revisions": {"rime/rime-wubi": rime, "unicode-org/cldr": cldr}, "sources": {}}
@@ -56,15 +57,11 @@ def prepare():
     for name, source in lock["sources"].items():
         path = VENDOR / name
         if not path.exists():
+            if not fetch:
+                raise FileNotFoundError(path)
             path.write_bytes(download(source["url"]))
         assert hashlib.sha256(path.read_bytes()).hexdigest() == source["sha256"], name
 
-    target_path = ASSETS / "wubi86.db"
-    db_path = ASSETS / "wubi86.tmp"
-    if db_path.exists():
-        db_path.unlink()
-    db = sqlite3.connect(db_path)
-    db.executescript("CREATE TABLE entries(code TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL, stem TEXT NOT NULL, PRIMARY KEY(code,text));")
     rows = []
     in_data = False
     for line in (VENDOR / "wubi86.dict.yaml").read_text(encoding="utf-8-sig").splitlines():
@@ -86,18 +83,8 @@ def prepare():
     audit_path = VENDOR / 'wubi/coverage.json'
     audit_path.parent.mkdir(exist_ok=True)
     audit_path.write_text(json.dumps(wubi_audit, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
-    db.executemany("INSERT OR IGNORE INTO entries VALUES(?,?,?,?)", rows)
-    db.execute("CREATE INDEX entries_order ON entries(code,weight DESC,text)")
-    db.execute("PRAGMA user_version=1")
-    db.commit()
-    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    for code, text in [("a", "工"), ("b", "了"), ("w", "人"), ("r", "的")]:
-        assert db.execute("SELECT text FROM entries WHERE code=? ORDER BY weight DESC,text LIMIT 1", (code,)).fetchone()[0] == text
-    count = db.execute("SELECT count(*) FROM entries").fetchone()[0]
-    assert count > 50000
-    db.close()
-    db_path.replace(target_path)
-
+    rows = list({(r[0],r[1]): r for r in reversed(rows)}.values())
+    count = len(rows)
     annotations = {}
     for name in ("annotations-zh.xml", "annotations-derived-zh.xml"):
         for node in ET.parse(VENDOR / name).iter("annotation"):
@@ -133,12 +120,10 @@ def prepare():
     metadata.update({"wubi_entries": count, "emoji_sequences": len(emojis), "revisions": lock["revisions"]})
     metadata['wubi_supplement'] = {'base_entries': wubi_audit['base_entries'], 'added_entries': wubi_audit['added_entries'],
                                    'source_config_sha256': wubi_audit['source_config_sha256']}
-    metadata.setdefault("assets", {}).update({name: hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() for name in ("wubi86.db", "emoji.json")})
-    (ASSETS / "data_info.json").write_text(
-        json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
-    )
-    print(json.dumps(metadata, ensure_ascii=False), flush=True)
+    metadata.setdefault("assets", {}).update({name: hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() for name in ("emoji.json",)})
+    return rows, metadata, lock
 
 
 if __name__ == "__main__":
-    prepare()
+    from prepare_pinyin_data import build
+    build(*prepare(fetch=True))

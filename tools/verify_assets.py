@@ -13,7 +13,7 @@ info = json.loads((ASSETS / "data_info.json").read_text(encoding="utf-8"))
 for name, expected in info["assets"].items():
     assert hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() == expected, name
 handwriting_glyphs = check_handwriting_assets(info)
-db = sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=True)
+db = sqlite3.connect(f"file:{(ASSETS / 'chinese.db').as_posix()}?mode=ro", uri=True)
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("SELECT count(*) FROM entries").fetchone()[0] == info["wubi_entries"]
 assert db.execute("SELECT max(weight) FROM entries").fetchone()[0] > 2**31
@@ -22,7 +22,7 @@ for code, text in {"a": "工", "b": "了", "c": "以", "d": "在", "e": "有", "
 assert not db.execute("SELECT code FROM entries WHERE length(code)>4 OR code GLOB '*[^a-y]*' LIMIT 1").fetchall()
 db.close()
 wubi_audit = json.loads((ROOT / 'third_party/wubi/coverage.json').read_text(encoding='utf-8'))
-assert wubi_audit['base_entries'] + wubi_audit['added_entries'] == info['wubi_entries']
+assert wubi_audit['base_entries'] + wubi_audit['added_entries'] + info['chinese']['wubi_added'] == info['wubi_entries']
 assert hashlib.sha256((ROOT / 'tools/wubi_sources.json').read_bytes()).hexdigest() == info['wubi_supplement']['source_config_sha256'] == wubi_audit['source_config_sha256']
 assert all(len(code) == 4 for code in wubi_audit['changed_first_candidates'])
 place_names_path = json.loads((ROOT / 'tools/wubi_sources.json').read_text(encoding='utf-8'))['place_names']
@@ -30,7 +30,7 @@ place_names = (ROOT / place_names_path).read_bytes()
 place_report = wubi_audit['place_names']
 assert hashlib.sha256(place_names).hexdigest() == place_report['sha256']
 assert place_report['selected_words'] == place_report['added_entries'] + place_report['already_present']
-with sqlite3.connect(f"file:{(ASSETS / 'wubi86.db').as_posix()}?mode=ro", uri=True) as wubi:
+with sqlite3.connect(f"file:{(ASSETS / 'chinese.db').as_posix()}?mode=ro", uri=True) as wubi:
     # The runtime exact query returns at most 200 rows. Vocabulary growth must
     # not silently make full-code entries unreachable behind that boundary.
     assert not wubi.execute('SELECT code FROM entries WHERE length(code)=4 GROUP BY code HAVING count(*)>200 LIMIT 1').fetchall(), 'Four-key vocabulary exceeds the runtime candidate limit'
@@ -97,16 +97,50 @@ for name, entry in lock['sources'].items():
     assert hashlib.sha256(data).hexdigest() == entry['sha256'], name
     if entry.get('compression') == 'gzip':
         assert hashlib.sha256(gzip.decompress(data)).hexdigest() == entry['original_sha256'], name
-with sqlite3.connect(f"file:{(ASSETS / 'pinyin.db').as_posix()}?mode=ro", uri=True) as pinyin:
+with sqlite3.connect(f"file:{(ASSETS / 'chinese.db').as_posix()}?mode=ro", uri=True) as pinyin:
     assert pinyin.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
-    assert pinyin.execute('SELECT count(*) FROM entries').fetchone()[0] == info['pinyin']['entries']
-    assert pinyin.execute('SELECT count(DISTINCT text) FROM entries WHERE length(text)=1').fetchone()[0] == info['pinyin']['characters']
+    assert pinyin.execute('SELECT count(*) FROM pinyin').fetchone()[0] == info['pinyin']['entries']
+    assert pinyin.execute('SELECT count(DISTINCT text) FROM pinyin WHERE length(text)=1').fetchone()[0] == info['pinyin']['characters']
     assert pinyin.execute('SELECT count(*) FROM completions').fetchone()[0] == info['pinyin']['completion_rows']
     for code, text in {'ni': '你', 'weixin': '微信', 'zhifubao': '支付宝', 'xiaochengxu': '小程序', 'erweima': '二维码', 'nver': '女儿'}.items():
-        assert pinyin.execute('SELECT text FROM entries WHERE code=? ORDER BY weight DESC,text,syllables LIMIT 1', (code,)).fetchone()[0] == text, code
-    assert pinyin.execute("SELECT count(DISTINCT text) FROM entries WHERE source='thuocl'").fetchone()[0] == info['pinyin']['thuocl_supplemented_words']
+        assert pinyin.execute('SELECT text FROM pinyin WHERE code=? ORDER BY weight DESC,text,syllables LIMIT 1', (code,)).fetchone()[0] == text, code
+    assert pinyin.execute("SELECT count(DISTINCT text) FROM pinyin WHERE source='thuocl'").fetchone()[0] == info['pinyin']['thuocl_supplemented_words']
     assert info['pinyin']['canonical_entries'] + info['pinyin']['spelling_alias_entries'] == info['pinyin']['entries']
-    assert not pinyin.execute("SELECT 1 FROM entries WHERE code GLOB '*[^a-z]*' OR length(text)>8 LIMIT 1").fetchall()
+    assert not pinyin.execute("SELECT 1 FROM pinyin WHERE code GLOB '*[^a-z]*' OR length(text)>8 LIMIT 1").fetchall()
+    shared = info["chinese"]
+    regional = (ROOT / "tools/chinese_regional.txt").read_bytes()
+    assert hashlib.sha256(regional).hexdigest() == shared["regional_sha256"]
+    assert pinyin.execute("SELECT count(*) FROM words").fetchone()[0] == shared["words"]
+    assert pinyin.execute("SELECT count(*) FROM zhuyin").fetchone()[0] == shared["zhuyin_rows"]
+    assert not pinyin.execute("SELECT 1 FROM zhuyin WHERE length(symbols)<>length(marks) OR marks GLOB '*[^0-5]*' OR marks LIKE '%0' LIMIT 1").fetchone()
+    from chinese_index import encode
+    for reading, expected in [
+        ('zhù yīn', ('ㄓㄨㄧㄣ', '0401')),
+        ('yuè', ('ㄩㄝ', '04')),
+        ('lǜ', ('ㄌㄩ', '04')),
+        ('shī zi', ('ㄕㄗ', '15')),
+        ('liú shuǐ', ('ㄌㄧㄡㄕㄨㄟ', '002003')),
+        ('jié yùn', ('ㄐㄧㄝㄩㄣ', '00204')),
+        ('tái wān', ('ㄊㄞㄨㄢ', '0201')),
+    ]:
+        assert encode(reading) == expected, reading
+    assert not pinyin.execute("SELECT text FROM words GROUP BY text HAVING count(*)>1 LIMIT 1").fetchone()
+    for table in ('wubi', 'phonetic', 'zhuyin', 'short_prefix'):
+        assert not pinyin.execute(f"SELECT 1 FROM {table} LEFT JOIN words USING(id) WHERE text IS NULL LIMIT 1").fetchone()
+    assert pinyin.execute("SELECT count(DISTINCT id) FROM zhuyin").fetchone()[0] == shared["zhuyin_words"]
+    assert pinyin.execute("SELECT count(*) FROM (SELECT id FROM wubi INTERSECT SELECT id FROM phonetic)").fetchone()[0] == shared["common"]
+    for line in regional.decode().splitlines():
+        if line.startswith('#') or not line:
+            continue
+        word, reading = line.split(' ', 1)
+        symbols, marks = encode(reading)
+        assert pinyin.execute("SELECT 1 FROM zhuyin JOIN words USING(id) WHERE symbols=? AND marks=? AND text=?", (symbols,marks,word)).fetchone(), word
+    words = {line.split()[0] for line in regional.decode().splitlines() if line and not line.startswith('#')}
+    assert len(words) == shared["regional_words"]
+    for table in ('entries','pinyin'):
+        assert words <= {r[0] for r in pinyin.execute("SELECT text FROM " + table)}
+    for symbols,marks,word in [('ㄇㄚ','?3','马'),('ㄇㄚ','?1','妈'),('ㄋㄧㄏㄠ','?3?3','你好'),('ㄓㄨㄥㄍㄨㄛ','??1??2','中国')]:
+        assert pinyin.execute("SELECT text FROM zhuyin JOIN words USING(id) WHERE symbols=? AND marks GLOB ? ORDER BY weight DESC,id LIMIT 1",(symbols,marks)).fetchone()[0] == word
 for source_name, packaged in [('wanxiang/LICENSE', 'PINYIN-CC-BY-4.0.txt'), ('wanxiang/LICENSE-SCOPE.md', 'PINYIN-LICENSE-SCOPE.md'),
                               ('wanxiang/NOTICE.md', 'PINYIN-UPSTREAM-NOTICE.md'), ('thuocl/LICENSE', 'THUOCL-MIT.txt'), ('NOTICE.txt', 'PINYIN-NOTICE.txt')]:
     assert (ROOT / 'third_party/pinyin' / source_name).read_bytes() == (ASSETS / 'licenses' / packaged).read_bytes(), packaged

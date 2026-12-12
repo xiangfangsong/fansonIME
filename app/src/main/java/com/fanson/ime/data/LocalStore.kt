@@ -193,20 +193,7 @@ class LocalStore(file: File, private val now: () -> Long = System::currentTimeMi
 
 /** Open and query only from the IME worker. SQL values are always bound. */
 class WubiRepository(context: Context, private val personal: LocalStore) : Lexicon, AutoCloseable {
-    private val db: SQLiteDatabase
-    init {
-        val info = org.json.JSONObject(context.assets.open("data_info.json").bufferedReader().use { it.readText() })
-        val checksum = info.getJSONObject("assets").getString("wubi86.db")
-        val file = File(context.noBackupFilesDir, "wubi-${checksum.take(12)}.db")
-        if (!file.exists()) {
-            val temp = File(context.noBackupFilesDir, "wubi.tmp")
-            context.assets.open("wubi86.db").use { input -> temp.outputStream().use { input.copyTo(it) } }
-            val actual = java.security.MessageDigest.getInstance("SHA-256").digest(temp.readBytes()).joinToString("") { "%02x".format(it) }
-            check(actual == checksum) { "码表校验失败" }
-            check(temp.renameTo(file)) { "无法准备码表" }
-        }
-        db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
-    }
+    private val db = ChineseDatabase.open(context)
     override fun lookup(code: String): List<Candidate> {
         require(code.matches(Regex("[a-y]{1,4}")))
         val result = personal.phrases(code).toMutableList()

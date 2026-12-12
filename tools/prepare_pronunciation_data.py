@@ -87,7 +87,7 @@ with sqlite3.connect(path) as db:
     db.commit()
     db.execute('VACUUM')
 
-with sqlite3.connect(f'file:{(ASSETS / "wubi86.db").as_posix()}?mode=ro', uri=True) as db:
+with sqlite3.connect(f'file:{(ASSETS / "chinese.db").as_posix()}?mode=ro', uri=True) as db:
     wubi_characters = {text for text, in db.execute('SELECT DISTINCT text FROM entries') if len(text) == 1}
 covered = wubi_characters & characters
 audit = {

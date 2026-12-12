@@ -53,11 +53,11 @@ object CandidatePerformanceChecks {
         val report = JSONObject().put("environment", "API31 debug emulator; fixed public/synthetic data; UI construction/measurement only; not phone latency")
         val probes = PinyinRepository(context).use { dictionary ->
             listOf("zhi", "shi", "qi", "wei").associateWith { dictionary.lookup(it) }.also {
-                check(it.values.map(List<Candidate>::size) == listOf(604, 404, 536, 434))
+                check(it.values.map(List<Candidate>::size) == listOf(605, 404, 536, 434))
                 check(dictionary.lookup("pinyi").any { row -> row.text == "拼音" && !row.exact })
             }
         }
-        mark("candidate_original_dictionary_counts_and_prefix_completion_unchanged")
+        mark("candidate_shared_dictionary_counts_and_prefix_completion")
         test.runOnMainSync {
             val ui = Ui(context, Palette.of(context, "light"))
             for ((code, rows) in probes) {

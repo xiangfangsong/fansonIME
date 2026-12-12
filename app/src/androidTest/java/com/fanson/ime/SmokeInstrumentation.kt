@@ -41,9 +41,9 @@ import java.io.File
 /** Run only on a disposable emulator. No existing user clip is read or retained. */
 class SmokeInstrumentation : Instrumentation() {
     private val passed = mutableListOf<String>()
-    private val letterKeyboards = InputLanguage.entries.filterNot { it == InputLanguage.HANDWRITING }
+    private val letterKeyboards = InputLanguage.entries.filterNot { it == InputLanguage.HANDWRITING || it == InputLanguage.ZHUYIN }
     private var handwritingOnly = false
-    private var voiceFocus: String? = null
+    private var focusName: String? = null
     private var includeHandwriting = false
     private var sharedInputOnly = false
     private var includeSharedInput = false
@@ -59,7 +59,7 @@ class SmokeInstrumentation : Instrumentation() {
     private var calculatorOnly = false
     private var includeCalculator = false
     override fun onCreate(arguments: Bundle?) {
-        voiceFocus = arguments?.getString("focus")
+        focusName = arguments?.getString("focus")
         handwritingOnly = arguments?.getString("focus") == "handwriting"
         includeHandwriting = handwritingOnly || arguments?.getString("focus") == null
         sharedInputOnly = arguments?.getString("focus") == "shared_input"
@@ -67,7 +67,7 @@ class SmokeInstrumentation : Instrumentation() {
         lexiconHanjaOnly = arguments?.getString("focus") == "lexicon_hanja"
         includeLexiconHanja = lexiconHanjaOnly || arguments?.getString("focus") == null
         shortcutsOnly = arguments?.getString("focus") == "keyboard_shortcuts"
-        pinyinOnly = arguments?.getString("focus") == "pinyin"
+        pinyinOnly = arguments?.getString("focus") in setOf("pinyin", "zhuyin")
         backupOnly = arguments?.getString("focus") == "backup"
         candidatesOnly = arguments?.getString("focus") == "candidates"
         inputRegressionsOnly = arguments?.getString("focus") == "input_regressions"
@@ -79,10 +79,10 @@ class SmokeInstrumentation : Instrumentation() {
     }
     override fun onStart() {
         try {
-            if (voiceFocus == null || voiceFocus == "voice" || voiceFocus == "voice_sample") {
-                passed += VoiceChecks.run(this, voiceFocus == "voice_sample")
-                if (voiceFocus == "voice_sample") passed += HandwritingChecks.run(this, voiceOnly = true)
-                if (voiceFocus != null) {
+            if (focusName == null || focusName == "voice" || focusName == "voice_sample") {
+                passed += VoiceChecks.run(this, focusName == "voice_sample")
+                if (focusName == "voice_sample") passed += HandwritingChecks.run(this, voiceOnly = true)
+                if (focusName != null) {
                     finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")) })
                     return
                 }
@@ -421,6 +421,15 @@ class SmokeInstrumentation : Instrumentation() {
                     if (shown) check((0 until rows.single().childCount).map { (rows.single().getChildAt(it) as Button).text.toString() } == "1234567890".map { it.toString() })
                 }
             }
+            if (focusName == "zhuyin" || focusName == null) {
+                LocalStore(targetContext).use { it.put("zhuyin_traditional", "true") }
+                setToggle("显示顶部数字行", true)
+                checkZhuyinUi(editor, ::refreshKeyboard, ::checkNumberRow, ::setToggle)
+                if (focusName == "zhuyin") {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
+                    return
+                }
+            }
             if (pinyinOnly) {
                 checkPinyinUi(editor, ::refreshKeyboard)
                 finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
@@ -450,7 +459,7 @@ class SmokeInstrumentation : Instrumentation() {
             runOnMainSync {
                 val menu = windows().filterIsInstance<android.widget.LinearLayout>().first { visible(it) && it.contentDescription == "输入语言列表" }
                 val items = (0 until menu.childCount).map { menu.getChildAt(it) as Button }
-                check(items.map { it.text.toString() } == listOf("English", "五笔86", "全拼26键", "中文手写", "한국어"))
+                check(items.map { it.text.toString() } == listOf("English", "五笔86", "全拼26键", "ㄓㄨˋㄧㄣ", "中文手写", "한국어"))
                 check(items.filter { it.isSelected }.map { it.text.toString() } == listOf("五笔86"))
             }
             screenshot("31-language-selector")
@@ -641,7 +650,7 @@ class SmokeInstrumentation : Instrumentation() {
             runOnMainSync { editor.setText("") }; refreshKeyboard()
             val defaultLanguageSpinner = allViews(activity.window.decorView).filterIsInstance<android.widget.Spinner>().first { it.contentDescription == "默认语言" }
             runOnMainSync {
-                check((0 until defaultLanguageSpinner.count).map { defaultLanguageSpinner.getItemAtPosition(it).toString() } == listOf("English", "五笔86", "全拼26键", "中文手写", "한국어"))
+                check((0 until defaultLanguageSpinner.count).map { defaultLanguageSpinner.getItemAtPosition(it).toString() } == listOf("English", "五笔86", "全拼26键", "ㄓㄨˋㄧㄣ", "中文手写", "한국어"))
                 check(defaultLanguageSpinner.selectedItemPosition == InputLanguage.entries.indexOf(InputLanguage.WUBI))
                 defaultLanguageSpinner.setSelection(InputLanguage.entries.indexOf(InputLanguage.KOREAN))
             }
@@ -982,7 +991,7 @@ class SmokeInstrumentation : Instrumentation() {
                     InputLanguage.PINYIN -> "56-pinyin-punctuation-0.5.0"
                     InputLanguage.ENGLISH -> "37-english-punctuation-0.3.1"
                     InputLanguage.KOREAN -> "38-korean-punctuation-0.3.1"
-                    InputLanguage.HANDWRITING -> error("Handwriting uses a separate keyboard")
+                    InputLanguage.HANDWRITING, InputLanguage.ZHUYIN -> error("Separate keyboard")
                 })
             }
             passed += "all_languages_punctuation_hints_above_primary_short_tap_and_real_long_press"
@@ -1520,6 +1529,94 @@ class SmokeInstrumentation : Instrumentation() {
         }
     }
     private fun allViews(view: View): List<View> = listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { allViews(view.getChildAt(it)) } else emptyList()
+    private fun checkZhuyinUi(editor: EditText, refresh: () -> Unit, numberRow: (Boolean) -> Unit,
+                               toggle: (String, Boolean) -> Unit) {
+        fun type(symbols: String) = runOnMainSync {
+            symbols.forEach { findButtonOnMain(it.toString()).performClick() }
+        }
+        fun select(text: String) {
+            var item: Button? = null
+            await {
+                runOnMainSync {
+                    item = windows().filterIsInstance<Button>().firstOrNull {
+                        visible(it) && (it.tag as? com.fanson.ime.engine.Candidate)?.text == text
+                    }
+                }
+                item != null
+            }
+            runOnMainSync { check(item!!.performClick()) }
+            await { findButton("切换语言") != null || findButton("关键词：$text") != null }
+        }
+        runOnMainSync { editor.setText("") }
+        refresh()
+        chooseLanguage(InputLanguage.ZHUYIN)
+        numberRow(false)
+        check(findButton("繁") != null)
+        runOnMainSync {
+            "ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ".forEachIndexed { i, ch ->
+                val key = findButtonOnMain(ch.toString()) as com.fanson.ime.keyboard.CornerHintButton
+                check(key.cornerHint == "1234567890"[i].toString() && key.width > 0 && key.scrollX == 0)
+            }
+        }
+        longPress("ㄅ")
+        await { editor.text.toString() == "1" }
+        click("空格")
+        await { editor.text.toString() == "1 " }
+        passed += "zhuyin_digits_and_idle_space"
+        type("ㄇㄚ")
+        click("空格")
+        await { findText("注音：ㄇㄚˉ") != null }
+        check(editor.text.toString() == "1 ")
+        screenshot("60-zhuyin-first-tone-0.8.1")
+        select("媽")
+        await { editor.text.toString() == "1 媽" }
+        type("ㄇㄚˊˇ")
+        await { findText("注音：ㄇㄚˇ") != null }
+        select("馬")
+        await { editor.text.toString() == "1 媽馬" }
+        passed += "zhuyin_first_tone_replacement_and_tap_only"
+        type("ㄐㄧㄝˊㄩㄣ")
+        select("捷運")
+        type("ㄖㄨㄢㄊㄧ")
+        await { findText("注音：ㄖㄨㄢㄊㄧ") != null }
+        click("繁")
+        select("软体")
+        await { editor.text.toString() == "1 媽馬捷運软体" }
+        toggle("显示顶部数字行", false)
+        numberRow(false)
+        check(findButton("简") != null)
+        type("ㄓㄨㄥ")
+        click("空格")
+        type("ㄍㄨㄛˊ")
+        select("中国")
+        await { editor.text.toString() == "1 媽馬捷運软体中国" }
+        click("简")
+        passed += "zhuyin_regional_mixed_tones_and_script_memory"
+        click("表情")
+        await { findButton("注音搜索 emoji") != null }
+        click("注音搜索 emoji")
+        type("ㄇㄚ")
+        click("空格")
+        select("妈")
+        await { findButton("关键词：妈") != null }
+        check(editor.text.toString() == "1 媽馬捷運软体中国")
+        click("‹ 键盘")
+        await { keyboardVisible(InputLanguage.ZHUYIN) && findButton("繁") != null }
+        passed += "zhuyin_emoji_search_simplified_without_host_commit"
+        type("ㄅㄅㄅ")
+        click("，")
+        await { findText("注音：ㄅㄅㄅ") != null }
+        click("退格")
+        await { findText("注音：ㄅㄅ") != null }
+        refresh()
+        check(editor.text.toString() == "1 媽馬捷運软体中国")
+        chooseLanguage(InputLanguage.WUBI)
+        toggle("显示顶部数字行", true)
+        numberRow(true)
+        runOnMainSync { editor.setText("") }
+        passed += "zhuyin_unmatched_session_isolation_and_restore"
+    }
+
     private fun checkPinyinUi(editor: EditText, refresh: () -> Unit) {
         com.fanson.ime.data.PinyinRepository(targetContext).use { lexicon ->
             check(lexicon.lookup("weixin").first().text == "微信")
@@ -1744,7 +1841,7 @@ class SmokeInstrumentation : Instrumentation() {
                     InputLanguage.PINYIN -> findText("拼音：ni") != null
                     InputLanguage.ENGLISH -> findText("英文：app") != null
                     InputLanguage.KOREAN -> editor.text.toString() == "가"
-                    InputLanguage.HANDWRITING -> false
+                    InputLanguage.HANDWRITING, InputLanguage.ZHUYIN -> false
                 } }
                 longPress("2"); await { editor.text.toString() == result }
             }

@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         page.addView(start)
         section("本地试打")
         val sample = EditText(this).apply {
-            hint = "点这里试试五笔、拼音、emoji 和剪贴板"
+            hint = "点这里试试五笔、拼音、注音和手写"
             textSize = 17f; setTextColor(ui.palette.ink); setHintTextColor(ui.palette.muted)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             gravity = Gravity.TOP or Gravity.START
@@ -88,7 +88,7 @@ class MainActivity : Activity() {
             }
         }
         defaultLanguageRow.addView(defaultLanguageSpinner); page.addView(defaultLanguageRow)
-        page.addView(ui.text("初始为五笔86；修改后从所选语言开始，日常记住当前语言。地球短按往返英语与当前语言，长按选择其他语言。", 13f, ui.palette.muted))
+        page.addView(ui.text("初始为五笔86；修改后从所选语言开始，日常记住当前语言。地球短按往返英语与当前语言，长按选择其他语言。注音固定四排，长按首排输入数字。空格指定一声，点选候选上屏，有编码时回车清空。", 13f, ui.palette.muted))
         toggle("输入符号后返回键盘", "symbol_auto_return", true)
         page.addView(ui.text("在符号页输入一个符号后返回主键盘；关闭后可连续输入符号。表情输入不受影响。", 13f, ui.palette.muted))
         toggle("英语句首自动大写", "english_auto_capitalize", true)

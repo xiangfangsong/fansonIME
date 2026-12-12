@@ -1,5 +1,5 @@
 {
-  "wubi_entries": 356163,
+  "wubi_entries": 356752,
   "emoji_sequences": 3781,
   "revisions": {
     "rime/rime-wubi": "152a0d3f3efe40cae216d1e3b338242446848d07",
@@ -14,14 +14,12 @@
     "libhangul/libhangul": "23d2cd9d10d516d523d60c562dbcc7ea08139a09"
   },
   "assets": {
-    "wubi86.db": "beb138500a00ee5ffb293dcd46b5943b6fdd45f63e14b8a0ec4e2b46955101a9",
     "emoji.json": "fe89ec8a404f80d8ba56df6b723db89aeddddea4aa6fcdf338b6a624ef6058cc",
     "traditional.tsv": "8e128e24cc56ae9bd1b72f1d43efd31a7128837e7c4a4c4fecb2ee92d9438147",
     "english.txt": "b4944ce250fb8e217308cb12cd840be1d519b437d08e2482cfa7989c80de532d",
     "fonts/fanson_wubi_roots.ttf": "388952c039e15dcc57e807c08110e2276c62de798bc0dca8c57362e68784276a",
     "wubi_roots.json": "535d19f37bd135d3f01b3a3108dcc350557fc49221aa32356187e5897657aff1",
     "pronunciation.db": "73d9fe3744b72d96e23838c4189f6a014afb1fbf7ae3544cd8f17416ae4d622c",
-    "pinyin.db": "93b742f7b2d43c92cb40ec3a3aab315a8126795b4598cccc905932b49f4fdefd",
     "hanja.db": "52493ad419abe75d0c4d27ff101a6d4b933079778685e071fc130cf16e6fd667",
     "handwriting.bin": "ef23262ec201c06e4f9018c4056888d4d4c6f3971ef587e4255280749cf0a5f7",
     "handwriting-scripts.tsv": "155cfdbbf7a568cd847d93e48ac095cb77c23964e80fb0a3b95e15804e4b8697",
@@ -42,7 +40,8 @@
     "vosk-model-small-cn-0.22/ivector/splice.conf": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756",
     "vosk-model-small-cn-0.22/README": "7362be411c609f2a1c9d2dfe22c2d72555c15eb90bfe47c41772f49ef94840ce",
     "licenses/VOICE-APACHE-2.0.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-    "licenses/VOICE-NOTICE.txt": "36da090859d51db4d2d4919aa4b01beb10734d175af72553b5e34a49adf00964"
+    "licenses/VOICE-NOTICE.txt": "36da090859d51db4d2d4919aa4b01beb10734d175af72553b5e34a49adf00964",
+    "chinese.db": "dc8f71e6b0307e408739ca49f1ee68a6059147bdb78be74e132288fc0dd0595e"
   },
   "traditional_mappings": 53076,
   "english_words": 46717,
@@ -65,19 +64,19 @@
     }
   },
   "pinyin": {
-    "entries": 324206,
-    "characters": 43328,
-    "words": 250038,
+    "entries": 357129,
+    "characters": 43456,
+    "words": 280537,
     "raw_valid_rows": {
       "zi.dict.yaml": 51050,
       "jichu.dict.yaml.gz": 1537808
     },
     "thuocl_supplemented_words": 38,
-    "canonical_entries": 299392,
-    "spelling_alias_entries": 24814,
+    "canonical_entries": 330027,
+    "spelling_alias_entries": 27102,
     "word_entry_limit": 250000,
     "max_word_characters": 8,
-    "completion_rows": 64895
+    "completion_rows": 69478
   },
   "wubi_supplement": {
     "base_entries": 136239,
@@ -96,5 +95,18 @@
   "handwriting": {
     "revision": "bddc96d41bef78427ed0e034e9f7e31d71fd1b92",
     "glyphs": 9574
+  },
+  "chinese": {
+    "regional_words": 134,
+    "regional_sha256": "a90f94566c5c3e198f42e20d7020920748a23e6e7c7a0a9039be3dd07418e14e",
+    "regional_missing_wubi": [],
+    "wubi_added": 589,
+    "phonetic_added": 2908,
+    "wubi_only": 28842,
+    "phonetic_only": 732,
+    "common": 323261,
+    "words": 352835,
+    "zhuyin_rows": 331703,
+    "zhuyin_words": 323978
   }
 }

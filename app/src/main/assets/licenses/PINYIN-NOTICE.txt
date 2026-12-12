@@ -32,3 +32,10 @@ FansonIME 的修改：使用自行编写的 tools/prepare_pinyin_data.py 离线�
 与上游原始字节一致。来源 URL、提交及原始/保存字节 SHA-256 记录于
 resources.lock.json。重建方式：python tools/prepare_pinyin_data.py。
 本声明不改变第三方数据的许可；FansonIME 原创代码仍为 Apache-2.0。
+
+2026-12-12 FansonIME 0.8.1 中文共享词库修改说明
+chinese.db 按词面合并并建立五笔、全拼与注音索引，保留原始来源各自许可。
+Rime 五笔86词表和派生编码继续遵循 LGPL-3.0，见 RIME-AUTHORS.txt、RIME-LGPL-3.0.txt、GPL-3.0.txt。
+万象单字和词组保留带调读音，按五笔词面补录整词读音，转换为注音符号及声调位置，遵循 CC BY 4.0，见 PINYIN-NOTICE.txt 及 PINYIN-CC-BY-4.0.txt。
+THUOCL、pinyin-data 和 phrase-pinyin-data 补充词汇及读音，保留 MIT 声明，见 THUOCL-MIT.txt、pinyin-data-MIT.txt、phrase-pinyin-data-MIT.txt。
+两岸用语清单为项目原创。对应源码、原始数据和重建脚本见 https://gitee.com/xiangfangsong/fanson-ime 的 third_party/ 及 tools/prepare_pinyin_data.py、tools/chinese_index.py、tools/wubi_builder.py、tools/chinese_regional.txt。

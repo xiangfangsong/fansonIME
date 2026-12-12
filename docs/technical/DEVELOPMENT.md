@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.8.1 从锁定源离线运行 `python -X utf8 tools/prepare_pinyin_data.py` 同时重建三个[中文索引](ZHUYIN.md)。运行 `python -X utf8 tools/verify_assets.py`、`python -X utf8 tools/test_wubi_builder.py`、JVM 和构建检查。专项使用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus zhuyin`，仅限指定隔离模拟器。
+
 0.8.0 首次构建需准备 Maven Central 的 Vosk 与 JNA。离线模型随源码提供。专项使用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus voice`。带合成音频和系统授权的 `voice_sample` 见 [验证记录](../validation/VALIDATION-0.8.0.md)。
 
 中文手写用 `python -X utf8 tools/prepare_handwriting_data.py` 从仓库内源数据离线生成，`tools/verify_assets.py` 校验来源、产物哈希和许可。`tools/test_emulator.ps1 -Serial emulator-5580 -Focus handwriting` 验证断网手写及共享输入行为，默认全套也运行该组检查。实际执行见 [0.7.0](../validation/VALIDATION-0.7.0.md)。

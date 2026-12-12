@@ -1,5 +1,7 @@
 # 数据与隐私
 
+0.8.1 用一份 [chinese.db](ZHUYIN.md) 替代两个只读库。首次使用按哈希复制校验到 noBackup，旧只读缓存可能继续占空间。个人库结构与备份格式不变。注音简繁为本机偏好 `zhuyin_traditional`，默认繁体，不导出。没有新权限、音频或网络处理。
+
 中文手写从 APK 读取 9,574 个笔画模板和 OpenCC 双向单字映射。笔迹只留在会话内存，个人库仅保存 `handwriting_output` 档位及现有语言偏好。资源许可、生成与校验见 [手写维护](HANDWRITING.md)。
 
 0.6.1 仅将内置 hanja.db 升为 schema 2：原 entries 内容保持，增加汉字反查索引及 167,874 条 reverse_aliases。复用锁定 OpenCC 数据在构建期生成别名，溢出整词跳过并审计。运行副本仍按新资源哈希生成并校验；个人库、备份、权限、网络与日志边界保持，不迁移或清空个人数据。 规则与限制见 [维护说明](LEXICON_AND_HANJA.md)。
@@ -128,10 +130,10 @@ python tools\verify_assets.py
 
 | 脚本 | 输入 → 产物 | 联网/环境注意事项 |
 | --- | --- | --- |
-| `prepare_data.py` | Rime、Unicode/CLDR → 五笔 SQLite、emoji JSON、基础许可和元数据 | 锁文件与所有源文件齐全时离线；缺源文件会尝试下载，锁文件缺失会选择 revision 并下载。它不是无条件离线脚本 |
+| `prepare_data.py` | Rime、Unicode/CLDR → 共享中文 SQLite、emoji JSON、基础许可和元数据 | 锁文件与所有源文件齐全时离线；缺源文件会尝试下载，锁文件缺失会选择 revision 并下载。它不是无条件离线脚本 |
 | `prepare_completion_data.py` | OpenCC、FrequencyWords → 简繁 TSV、英文词表、许可、元数据 | 默认仅本地；显式 `--fetch` 才下载缺失源并可登记缺失的锁记录 |
 | `prepare_pronunciation_data.py` | 固定读音源＋已生成的简繁 TSV、五笔库 → 读音 SQLite、覆盖审计、许可和元数据 | 不联网；依赖前两步产物；输出审计到 `third_party/pronunciation/coverage.json` |
-| `prepare_pinyin_data.py` | 固定万象字词＋THUOCL IT＋已有整词读音 → 拼音 SQLite、覆盖审计、许可和元数据 | 不联网；gzip 解压前后哈希都校验，保留源数据；不改变五笔资源 |
+| `prepare_pinyin_data.py` | 同上游锁定源及两岸词表 → 共享中文 SQLite、emoji、覆盖审计、许可和元数据 | 不联网；gzip 解压前后哈希都校验，保留源数据；同时构建五笔、全拼与注音 |
 | `prepare_root_data.py` | 原始字根键位＋本地四键校正＋指定的原始字体 → 字体子集、字根 JSON、许可、元数据 | 仅需要重建字根字体时执行；要求 `fonttools==4.55.8` 与 `--source-font`，校验原字体哈希，不自动下载 |
 | `verify_root_font.py` | 固定原始字体＋已生成字体 → 字形覆盖、现有轮廓/字宽、P 专用形态检查 | 重建后执行；同样要求 FontTools 和 `--source-font`，普通构建不依赖 FontTools |
 | `verify_assets.py` | 锁记录、原始文件、全部产物、Manifest、迁移排除 XML | 只读检查，不连接设备、不联网；不证明最终 APK 或实际运行表现 |

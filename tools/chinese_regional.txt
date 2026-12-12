@@ -1,0 +1,144 @@
+# FansonIME 原创补充，简体词面及普通话读音，按词补充地区异读。无调号表示轻声。
+台湾 tái wān
+台北 tái běi
+新北 xīn běi
+高雄 gāo xióng
+台中 tái zhōng
+台南 tái nán
+捷运 jié yùn
+捷运站 jié yùn zhàn
+地铁 dì tiě
+地铁站 dì tiě zhàn
+计程车 jì chéng chē
+出租车 chū zū chē
+公车 gōng chē
+公交车 gōng jiāo chē
+公共汽车 gōng gòng qì chē
+机车 jī chē
+摩托车 mó tuō chē
+脚踏车 jiǎo tà chē
+自行车 zì xíng chē
+高铁 gāo tiě
+台铁 tái tiě
+悠游卡 yōu yóu kǎ
+交通卡 jiāo tōng kǎ
+站台 zhàn tái
+月台 yuè tái
+软体 ruǎn tǐ
+软件 ruǎn jiàn
+硬体 yìng tǐ
+硬件 yìng jiàn
+滑鼠 huá shǔ
+鼠标 shǔ biāo
+印表机 yìn biǎo jī
+打印机 dǎ yìn jī
+记忆体 jì yì tǐ
+内存 nèi cún
+萤幕 yíng mù
+屏幕 píng mù
+键盘 jiàn pán
+电脑 diàn nǎo
+笔电 bǐ diàn
+笔记本电脑 bǐ jì běn diàn nǎo
+网路 wǎng lù
+网络 wǎng luò
+网际网路 wǎng jì wǎng lù
+互联网 hù lián wǎng
+程式 chéng shì
+程序 chéng xù
+应用程式 yìng yòng chéng shì
+应用程序 yìng yòng chéng xù
+程式设计 chéng shì shè jì
+编程 biān chéng
+影音 yǐng yīn
+影片 yǐng piàn
+视频 shì pín
+视讯 shì xùn
+音讯 yīn xùn
+音频 yīn pín
+档案 dàng àn
+文件 wén jiàn
+资料夹 zī liào jiá
+文件夹 wén jiàn jiā
+资料库 zī liào kù
+数据库 shù jù kù
+资讯 zī xùn
+信息 xìn xī
+讯息 xùn xí
+消息 xiāo xi
+简讯 jiǎn xùn
+短信 duǎn xìn
+列印 liè yìn
+打印 dǎ yìn
+储存 chǔ cún
+保存 bǎo cún
+设定 shè dìng
+设置 shè zhì
+预设 yù shè
+默认 mò rèn
+帐号 zhàng hào
+账号 zhàng hào
+登入 dēng rù
+登录 dēng lù
+登出 dēng chū
+退出 tuì chū
+连结 lián jié
+链接 liàn jiē
+部落格 bù luò gé
+博客 bó kè
+随身碟 suí shēn dié
+硬碟 yìng dié
+硬盘 yìng pán
+伺服器 sì fú qì
+服务器 fú wù qì
+行动电话 xíng dòng diàn huà
+智慧型手机 zhì huì xíng shǒu jī
+智能手机 zhì néng shǒu jī
+泡面 pào miàn
+方便面 fāng biàn miàn
+便当 biàn dāng
+盒饭 hé fàn
+凤梨 fèng lí
+菠萝 bō luó
+番茄 fān qié
+西红柿 xī hóng shì
+马铃薯 mǎ líng shǔ
+土豆 tǔ dòu
+超商 chāo shāng
+便利店 biàn lì diàn
+便利商店 biàn lì shāng diàn
+外送 wài sòng
+外卖 wài mài
+机车行 jī chē háng
+垃圾 lā jī
+垃圾 lè sè
+垃圾桶 lè sè tǒng
+垃圾桶 lā jī tǒng
+垃圾车 lè sè chē
+垃圾车 lā jī chē
+和 hé
+和 hàn
+角色 jué sè
+角色 jiǎo sè
+法国 fǎ guó
+法国 fà guó
+星期 xīng qī
+星期 xīng qí
+银行 yín háng
+中国 zhōng guó
+注音 zhù yīn
+注音输入法 zhù yīn shū rù fǎ
+输入法 shū rù fǎ
+普通话 pǔ tōng huà
+国语 guó yǔ
+你好 nǐ hǎo
+谢谢 xiè xie
+谢谢 xiè xiè
+今天 jīn tiān
+天气 tiān qì
+很好 hěn hǎo
+早安 zǎo ān
+晚安 wǎn ān
+吗 ma
+妈妈 mā ma
+妈妈 mā mā

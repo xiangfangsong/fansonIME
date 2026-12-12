@@ -18,3 +18,10 @@ FansonIME 修改：筛选至多 250,000 个 2～8 字高频词；原词保持不
 2026-12-11：tools/wubi_place_names.txt 为 FansonIME 人工编选的地名清单，
 适用项目 Apache-2.0，未引入额外地名数据库。保留已有词面和权重，
 新增五笔86编码的取码和派生产物继续遵循上述 Rime 许可边界。
+
+2026-12-12 FansonIME 0.8.1 中文共享词库修改说明
+chinese.db 按词面合并并建立五笔、全拼与注音索引，保留原始来源各自许可。
+Rime 五笔86词表和派生编码继续遵循 LGPL-3.0，见 RIME-AUTHORS.txt、RIME-LGPL-3.0.txt、GPL-3.0.txt。
+万象单字和词组保留带调读音，按五笔词面补录整词读音，转换为注音符号及声调位置，遵循 CC BY 4.0，见 PINYIN-NOTICE.txt 及 PINYIN-CC-BY-4.0.txt。
+THUOCL、pinyin-data 和 phrase-pinyin-data 补充词汇及读音，保留 MIT 声明，见 THUOCL-MIT.txt、pinyin-data-MIT.txt、phrase-pinyin-data-MIT.txt。
+两岸用语清单为项目原创。对应源码、原始数据和重建脚本见 https://gitee.com/xiangfangsong/fanson-ime 的 third_party/ 及 tools/prepare_pinyin_data.py、tools/chinese_index.py、tools/wubi_builder.py、tools/chinese_regional.txt。

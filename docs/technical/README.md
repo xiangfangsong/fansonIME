@@ -1,6 +1,8 @@
 # 技术文档入口
 
-当前开发版 **0.8.0 / 31** 新增离线中文整句听写。见 [语音维护](VOICE.md)、[实施方案](proposals/2026-12-12-voice.md) 和 [验证记录](../validation/VALIDATION-0.8.0.md)。
+当前开发版 **0.8.1 / 32** 新增[注音与共享中文词库](ZHUYIN.md)。见[方案](proposals/2026-12-12-zhuyin.md)和[验证](../validation/VALIDATION-0.8.1.md)。
+
+此前 **0.8.0 / 31** 新增离线中文整句听写。见 [语音维护](VOICE.md)、[实施方案](proposals/2026-12-12-voice.md) 和 [验证记录](../validation/VALIDATION-0.8.0.md)。
 
 此前 **0.7.0 / 30** 增加独立离线中文手写键盘。内置笔画匹配器提供逐笔候选，复用读音与候选控件，支持原字、简体、繁體输出。见 [手写维护](HANDWRITING.md) 和 [验证记录](../validation/VALIDATION-0.7.0.md)。
 

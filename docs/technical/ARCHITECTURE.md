@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.8.1 由 `ChineseDatabase` 校验统一词库。五笔、全拼与注音的查询详见[共享词库](ZHUYIN.md)。`ZhuyinEngine` 与 `PinyinEngine` 复用 `PinyinRepository` 和中文 worker，服务负责正文、搜索路由与会话边界。
+
 0.8.0 的 `VoiceController` 将模型加载、录音和解码放在独立串行线程。主线程持有当前听写会话，服务提交整句。见 [语音维护](VOICE.md)。
 
 0.7.0 中文手写的 `HandwritingBoard` 和 `HandwritingController` 负责画线、请求、候选和失效。独立串行线程按需加载模板及查询读音。服务接入现有候选区域与宿主提交，五笔/全拼继续使用 IME worker，英文/韩语继续在主线程处理。见 [手写维护](HANDWRITING.md)。

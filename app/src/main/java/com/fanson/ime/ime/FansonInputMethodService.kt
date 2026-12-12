@@ -42,6 +42,8 @@ import com.fanson.ime.engine.TraditionalConverter
 import com.fanson.ime.engine.InputLanguage
 import com.fanson.ime.engine.KoreanEngine
 import com.fanson.ime.engine.PinyinEngine
+import com.fanson.ime.engine.ZhuyinEngine
+import com.fanson.ime.keyboard.addZhuyinRows
 import com.fanson.ime.handwriting.HandwritingBoard
 import com.fanson.ime.handwriting.HandwritingController
 import com.fanson.ime.handwriting.HandwritingEditorKeys
@@ -73,6 +75,10 @@ class FansonInputMethodService : InputMethodService() {
     private var ready = false
     private var loadFailed = false
     private var engine: WubiEngine? = null // worker-confined
+    private var zhuyinEngine: ZhuyinEngine? = null
+    private var zhuyinTraditional = true
+    private val zhuyin get() = language == InputLanguage.ZHUYIN
+    private val outputTraditional get() = if (zhuyin) zhuyinTraditional else traditional
     private var pinyinEngine: PinyinEngine? = null // worker-confined
     private var pinyinRepository: PinyinRepository? = null
     private var englishEngine: EnglishEngine? = null // loaded on worker, then main-thread confined
@@ -103,7 +109,7 @@ class FansonInputMethodService : InputMethodService() {
     private var temporaryPinyinToast: Toast? = null
     private val wubiKeyboard get() = language == InputLanguage.WUBI
     private val activeLanguage get() = if (wubiKeyboard && temporaryPinyin) InputLanguage.PINYIN else language
-    private val InputLanguage.workerBacked get() = this == InputLanguage.WUBI || this == InputLanguage.PINYIN
+    private val InputLanguage.workerBacked get() = this == InputLanguage.WUBI || this == InputLanguage.PINYIN || this == InputLanguage.ZHUYIN
     private val chinese get() = language.workerBacked
     private val pinyin get() = activeLanguage == InputLanguage.PINYIN
     private val english get() = language == InputLanguage.ENGLISH
@@ -200,6 +206,11 @@ class FansonInputMethodService : InputMethodService() {
                 engine = WubiEngine(repository!!, converter, pronunciation, frequency?.model)
                 pinyinRepository = PinyinRepository(this)
                 pinyinEngine = PinyinEngine(pinyinRepository!!, converter)
+                val simplified = assets.open("handwriting-scripts.tsv").bufferedReader().use { file ->
+                    TraditionalConverter.read(file.lineSequence().filter { it.startsWith("SIMPLIFIED\t") }
+                        .map { it.substringAfter('\t') })
+                }
+                zhuyinEngine = ZhuyinEngine(pinyinRepository!!::zhuyin, converter, simplified)
                 val words = assets.open("english.txt").bufferedReader().use { it.readLines() }
                 englishEngine = EnglishEngine(EnglishLexicon(words))
                 emoji = EmojiRepository(this)
@@ -250,6 +261,7 @@ class FansonInputMethodService : InputMethodService() {
         val hapticStrength = HapticFeedback.strength(store.get("haptic_strength", HapticFeedback.DEFAULT_STRENGTH.toString()))
         hapticEffect = if (haptics) HapticFeedback.effect(deviceVibrator, hapticStrength) else null
         showRootHints = store.get("roots", "false").toBoolean()
+        zhuyinTraditional = store.get("zhuyin_traditional", "true").toBoolean()
         showNumberRow = store.get("number_row", "true").toBoolean()
         englishAutoCapitalize = store.get("english_auto_capitalize", "true").toBooleanStrictOrNull() ?: true
         symbolAutoReturn = store.get("symbol_auto_return", "true").toBoolean()
@@ -284,7 +296,7 @@ class FansonInputMethodService : InputMethodService() {
         englishEngine?.reset()
         englishCase.reset()
         koreanEngine.reset(); koreanShift = false
-        if (!destroyed && !worker.isShutdown) worker.execute { engine?.reset(); pinyinEngine?.reset() }
+        if (!destroyed && !worker.isShutdown) worker.execute { engine?.reset(); pinyinEngine?.reset(); zhuyinEngine?.reset() }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -322,6 +334,7 @@ class FansonInputMethodService : InputMethodService() {
             val e: InputEngine = when (mode) {
                 InputLanguage.WUBI -> engine
                 InputLanguage.PINYIN -> pinyinEngine
+                InputLanguage.ZHUYIN -> zhuyinEngine
                 InputLanguage.ENGLISH -> englishEngine
                 InputLanguage.KOREAN -> koreanEngine
                 InputLanguage.HANDWRITING -> HandwritingEditorKeys
@@ -344,12 +357,13 @@ class FansonInputMethodService : InputMethodService() {
         val token = session.get()
         val search = emojiSearching
         val mode = activeLanguage
-        val useTraditional = traditional && !search
+        val useTraditional = outputTraditional && !search
         val useSpelling = spelling && !password
         val permit = learningPermit(mode, search)
         inputTask(mode, token) { e ->
             if (e is WubiEngine) { e.frequencyEnabled = permit.allowed; e.traditionalMode = useTraditional }
             if (e is PinyinEngine) e.traditionalMode = useTraditional
+            if (e is ZhuyinEngine) e.traditionalMode = useTraditional
             if (e is EnglishEngine) e.enabled = useSpelling
             val result = operation(e)
             val code = e.code
@@ -690,7 +704,7 @@ class FansonInputMethodService : InputMethodService() {
         }
         candidateRow?.visibility = if (showCandidates) View.VISIBLE else View.GONE
         val row = candidateRow ?: return
-        val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates && !handwritingCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
+        val composition = if (hanja.active) "${hanja.outputLabel}：${hanja.sourceText}" else if (showCandidates && !handwritingCandidates) "${if (!chinese) "英文" else if (emojiSearching) "搜索编码" else if (zhuyin) "注音" else if (pinyin) "拼音" else "编码"}：$currentCode" else ""
         val noMatch = when {
             handwritingCandidates -> when {
                 handwriting.failed -> "离线手写数据加载失败"
@@ -698,12 +712,13 @@ class FansonInputMethodService : InputMethodService() {
                 else -> "请继续书写或撤一笔"
             }
             hanja.active -> "正在查询${hanja.outputLabel}，再按 한/漢 取消"
+            zhuyin -> "无匹配，退格修正 / 回车清空"
             pinyin -> "无匹配，退格修正 / 回车上屏拼音"
             chinese -> wubiEnterAction.noMatchHint
             else -> "无匹配，回车提交字母"
         }
         row.submit(displayedCandidates, expanded, noMatch, composition,
-            readings = handwritingCandidates || (wubiKeyboard && showingReadings), fitReadings = handwritingCandidates)
+            readings = handwritingCandidates || zhuyin || (wubiKeyboard && showingReadings), fitReadings = handwritingCandidates || zhuyin)
         updatePronunciationKey()
     }
 
@@ -768,6 +783,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun chooseLanguage(next: InputLanguage) {
         if (next == language) return
+        if (password && next == InputLanguage.ZHUYIN) { hint("密码框不显示注音键盘"); return }
         if (password && next == InputLanguage.HANDWRITING) { hint("密码框不显示手写板"); return }
         resolveThen {
             invalidateSession()
@@ -793,7 +809,7 @@ class FansonInputMethodService : InputMethodService() {
         // FIFO barrier clears only preedit, before subsequent keys use the new engine.
         worker.execute {
             if (destroyed || token != session.get()) return@execute
-            engine?.reset(); pinyinEngine?.reset()
+            engine?.reset(); pinyinEngine?.reset(); zhuyinEngine?.reset()
             main.post {
                 if (!destroyed && token == session.get()) {
                     currentCode = ""; candidateSnapshot = emptyList(); showingReadings = false; expanded = false
@@ -850,6 +866,12 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun renderKeyboard(container: LinearLayout) {
         pronunciationKey = null
+        if (zhuyin) addZhuyinRows(ui, container, keyHeight, deleteButton(), ::letter, ::punct)
+        else renderLetterRows(container)
+        renderInputBottom(container)
+    }
+
+    private fun renderLetterRows(container: LinearLayout) {
         val rootHints = mapOf('q' to "金", 'w' to "人", 'e' to "月", 'r' to "白", 't' to "禾", 'y' to "言", 'u' to "立", 'i' to "水", 'o' to "火", 'p' to "之", 'a' to "工", 's' to "木", 'd' to "大", 'f' to "土", 'g' to "王", 'h' to "目", 'j' to "日", 'k' to "口", 'l' to "田", 'x' to "纟", 'c' to "又", 'v' to "女", 'b' to "子", 'n' to "已", 'm' to "山")
         val showRoots = wubiKeyboard && showRootHints && !password
         if (showNumberRow) {
@@ -906,6 +928,9 @@ class FansonInputMethodService : InputMethodService() {
             if (index == 2) ui.addWeighted(row, deleteButton(), 1.25f, keyHeight)
             container.addView(row)
         }
+    }
+
+    private fun renderInputBottom(container: LinearLayout) {
         val bottom = ui.row()
         ui.addWeighted(bottom, ui.button("123") { switchPanel("numbers") }, 1.1f, keyHeight)
         val languageKey = if (korean) (if (showNumberRow) ui.cornerHintButton("한/漢", "\"") { text ->
@@ -913,15 +938,18 @@ class FansonInputMethodService : InputMethodService() {
         } else ui.button("한/漢") { hanja.toggle() }).apply {
             isEnabled = ready && (!password || showNumberRow)
             contentDescription = "한/漢"
-        } else if (chinese) ui.cornerHintButton(if (traditional && !emojiSearching) "繁" else "简", KeyboardShortcuts.QUOTE_PAIR) { text ->
+        } else if (chinese) ui.cornerHintButton(if (outputTraditional && !emojiSearching) "繁" else "简", KeyboardShortcuts.QUOTE_PAIR) { text ->
             if (text == KeyboardShortcuts.QUOTE_PAIR) keyboardPunctuation(text)
             else if (emojiSearching) hint("表情搜索使用简体关键词")
             else {
-                traditional = !traditional
+                if (zhuyin) {
+                    zhuyinTraditional = !zhuyinTraditional
+                    store.put("zhuyin_traditional", zhuyinTraditional.toString())
+                } else traditional = !traditional
                 enqueue({ EngineResult() })
                 renderBody()
             }
-        }.apply { contentDescription = if (traditional && !emojiSearching) "繁体输出，点击切换简体" else "简体输出，点击切换繁体" }
+        }.apply { contentDescription = if (outputTraditional && !emojiSearching) "繁体输出，点击切换简体" else "简体输出，点击切换繁体" }
         else ui.iconButton(
             if (spelling && !password) R.drawable.ic_spelling_on else R.drawable.ic_spelling_off,
             if (spelling && !password) "自动拼写已开启" else "自动拼写已关闭", spelling && !password,
@@ -931,7 +959,7 @@ class FansonInputMethodService : InputMethodService() {
             else resolveThen { spelling = !spelling; renderBody(); renderCandidates() }
         }.apply { isSelected = spelling && !password; isEnabled = !password || showNumberRow }
         ui.addWeighted(bottom, languageKey, 1.2f, keyHeight)
-        ui.addWeighted(bottom, ui.punctuationButton(if (chinese) "，" else ",", KeyboardShortcuts.comma(chinese, showNumberRow), ::keyboardPunctuation), .8f, keyHeight)
+        ui.addWeighted(bottom, ui.punctuationButton(if (chinese) "，" else ",", KeyboardShortcuts.comma(chinese, showNumberRow && !zhuyin), ::keyboardPunctuation), .8f, keyHeight)
         val space = voiceSpace(spaceButton(showLanguage = true))
         ui.addWeighted(bottom, space, 3.3f, keyHeight)
         ui.addWeighted(bottom, ui.punctuationButton(if (chinese) "。" else ".", KeyboardShortcuts.period(chinese), ::keyboardPunctuation), .8f, keyHeight)
@@ -1007,7 +1035,7 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderExpanded(container: LinearLayout) {
-        container.addView(ExpandedCandidateList(ui, displayedCandidates, showingHandwriting || (chinese && showingReadings), ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
+        container.addView(ExpandedCandidateList(ui, displayedCandidates, zhuyin || showingHandwriting || (chinese && showingReadings), ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
         container.addView(ui.button("返回键盘") { setCandidatesExpanded(false) }, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
@@ -1020,7 +1048,7 @@ class FansonInputMethodService : InputMethodService() {
         val repo = emoji ?: return
         val header = ui.row()
         ui.addWeighted(header, ui.button("‹ 键盘") { switchPanel("emoji") }.apply { textSize = 12f }, 1f, 40)
-        if (chinese) ui.addWeighted(header, ui.button(if (emojiSearching) "关键词：${emojiQuery.ifEmpty { "输入中文" }}" else if (pinyin) "拼音搜索 emoji" else "五笔搜索 emoji") {
+        if (chinese) ui.addWeighted(header, ui.button(if (emojiSearching) "关键词：${emojiQuery.ifEmpty { "输入中文" }}" else if (zhuyin) "注音搜索 emoji" else if (pinyin) "拼音搜索 emoji" else "五笔搜索 emoji") {
             resolveThen { emojiSearching = !emojiSearching; renderBody(); renderCandidates() }
         }.apply { textSize = 13f }, 3f, 40)
         if (emojiQuery.isNotEmpty()) ui.addWeighted(header, ui.button("清空") { resolveThen { emojiQuery = ""; emojiPage = 0; renderBody() } }.apply { textSize = 12f }, 1f, 40)
@@ -1076,7 +1104,7 @@ class FansonInputMethodService : InputMethodService() {
         // emoji is inserted into the host editor.
         val token = session.get()
         worker.execute {
-            engine?.reset(); pinyinEngine?.reset()
+            engine?.reset(); pinyinEngine?.reset(); zhuyinEngine?.reset()
             main.post {
                 if (token != session.get() || destroyed) return@post
                 if (commitText(item.text) && !privateField) store.recordEmojiUsage(item.text)

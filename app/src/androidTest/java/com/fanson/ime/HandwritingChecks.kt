@@ -192,7 +192,7 @@ internal object HandwritingChecks {
             main {
                 val popup = views().first { it.contentDescription == "输入语言列表" }
                 check(descendants(popup).filterIsInstance<Button>().map { it.text.toString() }.toList() ==
-                    listOf("English", "五笔86", "全拼26键", "中文手写", "한국어"))
+                    listOf("English", "五笔86", "全拼26键", "ㄓㄨˋㄧㄣ", "中文手写", "한국어"))
             }
             tap("中文手写")
             await("handwriting keyboard") { board()?.width?.let { it > 0 } == true }
