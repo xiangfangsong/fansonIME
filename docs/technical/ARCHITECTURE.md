@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.8.0 的 `VoiceController` 将模型加载、录音和解码放在独立串行线程。主线程持有当前听写会话，服务提交整句。见 [语音维护](VOICE.md)。
+
 0.7.0 中文手写的 `HandwritingBoard` 和 `HandwritingController` 负责画线、请求、候选和失效。独立串行线程按需加载模板及查询读音。服务接入现有候选区域与宿主提交，五笔/全拼继续使用 IME worker，英文/韩语继续在主线程处理。见 [手写维护](HANDWRITING.md)。
 
 0.6.2 由主线程 `CalculatorPreview` 处理有界的 `InputConnection` 读取、位置预测、防抖及候选失效。`Arithmetic` 是纯 Kotlin 求值器。服务在现有编辑发布完成后让计算器调度预览，保留中文 worker 的提交顺序。

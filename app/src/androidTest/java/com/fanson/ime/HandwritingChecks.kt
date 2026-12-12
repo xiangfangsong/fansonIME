@@ -26,7 +26,7 @@ import java.io.File
 /** Uses synthetic MotionEvents and the packaged templates, with emulator networking disabled. */
 @Suppress("DEPRECATION") // SHOW_FORCED makes the IME appear with the emulator hardware keyboard enabled.
 internal object HandwritingChecks {
-    fun run(test: Instrumentation): List<String> {
+    fun run(test: Instrumentation, voiceOnly: Boolean = false): List<String> {
         fun <T> main(action: () -> T): T {
             var result: Result<T>? = null
             test.runOnMainSync { result = runCatching(action) }
@@ -121,6 +121,72 @@ internal object HandwritingChecks {
             await("editor focus") { editor.hasWindowFocus() && manager.isActive(editor) }
             main { manager.showSoftInput(editor, InputMethodManager.SHOW_FORCED) }
             await("language key enabled") { button("切换语言")?.isEnabled == true }
+            fun holdSpace(slide: Boolean) {
+                await("space key") { (button("空格")?.width ?: 0) > 0 }
+                val key = main { checkNotNull(button("空格")) }
+                val down = SystemClock.uptimeMillis()
+                fun send(action: Int, y: Float) = main {
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, key.width / 2f, y, 0)
+                    try { check(key.dispatchTouchEvent(event)) } finally { event.recycle() }
+                }
+                send(MotionEvent.ACTION_DOWN, 20f)
+                SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 150L)
+                if (slide) send(MotionEvent.ACTION_MOVE, -180f)
+                send(MotionEvent.ACTION_UP, if (slide) -180f else 20f)
+            }
+            holdSpace(false)
+            tap("返回键盘")
+            await("cursor returns without space") { button("空格") != null && editor.text.isEmpty() }
+            pass("voice_long_hold_preserves_cursor_controls")
+            if (voiceOnly) {
+                val permission = android.Manifest.permission.RECORD_AUDIO
+                if (activity.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    holdSpace(true)
+                    val automation = test.uiAutomation
+                    val end = SystemClock.uptimeMillis() + 8000
+                    while (true) {
+                        val prompt = automation.rootInActiveWindow
+                        val grant = prompt?.findAccessibilityNodeInfosByViewId(
+                            "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
+                        )?.firstOrNull()
+                        if (grant != null) {
+                            check(grant.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                            break
+                        }
+                        check(SystemClock.uptimeMillis() < end) { "No Android microphone prompt" }
+                        SystemClock.sleep(100)
+                    }
+                    await("permission granted") {
+                        editor.hasWindowFocus() && activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    }
+                    main { manager.showSoftInput(editor, InputMethodManager.SHOW_FORCED) }
+                    await("no automatic recording") { button("空格") != null && button("停止") == null }
+                    pass("voice_permission_return_without_recording")
+                }
+                holdSpace(true)
+                tap("取消")
+                await("cancelled dictation") { button("空格") != null && editor.text.isEmpty() }
+                pass("voice_swipe_cancel_without_commit")
+                holdSpace(true)
+                await("emulator AudioRecord ready") { button("停止")?.isEnabled == true }
+                tap("停止")
+                await("silence cannot commit") {
+                    views().filterIsInstance<TextView>().any { it.text.toString().startsWith("没有听清") } &&
+                        button("确认上屏") == null
+                }
+                tap("取消")
+                await("silent dictation returns") { button("空格") != null && editor.text.isEmpty() }
+                pass("voice_silent_emulator_stop_no_commit")
+                holdSpace(true)
+                await("voice panel") { button("取消") != null }
+                val next = openEditor()
+                await("new target") { next.hasWindowFocus() && manager.isActive(next) }
+                main { manager.showSoftInput(next, InputMethodManager.SHOW_FORCED) }
+                await("old microphone session closed") { button("空格") != null && button("取消") == null }
+                main { check(editor.text.isEmpty() && next.text.isEmpty()) }
+                pass("voice_editor_switch_discards_session")
+                return passed
+            }
             main { check(checkNotNull(button("切换语言")).performLongClick()) }
             await("language menu") { button("中文手写") != null }
             main {

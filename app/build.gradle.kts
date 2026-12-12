@@ -10,8 +10,8 @@ android {
         applicationId = "com.fanson.ime"
         minSdk = 31
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.7.0"
+        versionCode = 31
+        versionName = "0.8.0"
         testInstrumentationRunner = "com.fanson.ime.SmokeInstrumentation"
     }
     buildTypes {
@@ -30,4 +30,8 @@ android {
     testOptions { unitTests.isReturnDefaultValues = false }
 }
 
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    testImplementation("junit:junit:4.13.2")
+}

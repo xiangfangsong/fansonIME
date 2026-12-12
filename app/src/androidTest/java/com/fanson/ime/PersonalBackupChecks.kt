@@ -316,7 +316,7 @@ object PersonalBackupChecks {
             }
         } finally { resolver.delete(uri, null, null); test.runOnMainSync { activity.finish() } }
         val permissions = test.targetContext.packageManager.getPackageInfo(test.targetContext.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
-        check(permissions == setOf("android.permission.VIBRATE"))
-        passed += "backup_installed_manifest_has_only_vibrate_no_storage_network_or_camera_permission"
+        check(permissions == setOf("android.permission.VIBRATE", "android.permission.RECORD_AUDIO"))
+        passed += "backup_installed_manifest_only_vibration_and_microphone"
     }
 }

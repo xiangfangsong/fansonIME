@@ -1,5 +1,11 @@
 # 第三方数据与构建工具
 
+## 0.8.0 普通话离线听写
+
+- Alpha Cephei 的 [Vosk Android 0.3.75](https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/) 使用 Apache-2.0，AAR SHA-256 为 `ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad`。
+- [JNA 5.18.1](https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/) 选择双重许可中的 Apache-2.0，AAR SHA-256 为 `7f053e3ec99e14dd71259c82c1c8a02738d64a13c31226b2acc170f3060951e0`。
+- [Vosk 中文移动模型](https://alphacephei.com/vosk/models) 使用 Apache-2.0。[原始 ZIP](https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip) 的 SHA-256 为 `3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba`。按原目录解压到 `app/src/main/assets/`，文件内容未修改，逐文件哈希见 `data_info.json`。APK 内附 `licenses/VOICE-NOTICE.txt` 和 `licenses/VOICE-APACHE-2.0.txt`。
+
 ## 0.7.0 中文手写
 
 - 笔画中线来自 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi/tree/bddc96d41bef78427ed0e034e9f7e31d71fd1b92) 的 `graphics.txt`，源自 Arphic PL KaitiM GB 与 Arphic PL UKai，遵循 **Arphic Public License**。源轨迹只提取汉字和笔画中线，二进制转换为等距坐标采样。源文件及二进制内含修改说明，来源、复现方式和哈希见 [`third_party/handwriting/`](../third_party/handwriting)。APK 随包提供 `HANDWRITING-ARPHICPL.txt` 和 `HANDWRITING-NOTICE.txt`。

@@ -144,7 +144,7 @@ assert any("笑" in entry["keywords"] for entry in emoji)
 manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 permissions = {node.attrib[ns + "name"] for node in manifest.findall("uses-permission")}
-assert permissions == {"android.permission.VIBRATE"}, permissions
+assert permissions == {"android.permission.VIBRATE", "android.permission.RECORD_AUDIO"}, permissions
 assert manifest.find("application").attrib[ns + "allowBackup"] == "false"
 for service in manifest.findall("application/service"):
     assert service.attrib[ns + "permission"] == "android.permission.BIND_INPUT_METHOD"

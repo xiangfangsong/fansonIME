@@ -43,6 +43,7 @@ class SmokeInstrumentation : Instrumentation() {
     private val passed = mutableListOf<String>()
     private val letterKeyboards = InputLanguage.entries.filterNot { it == InputLanguage.HANDWRITING }
     private var handwritingOnly = false
+    private var voiceFocus: String? = null
     private var includeHandwriting = false
     private var sharedInputOnly = false
     private var includeSharedInput = false
@@ -58,6 +59,7 @@ class SmokeInstrumentation : Instrumentation() {
     private var calculatorOnly = false
     private var includeCalculator = false
     override fun onCreate(arguments: Bundle?) {
+        voiceFocus = arguments?.getString("focus")
         handwritingOnly = arguments?.getString("focus") == "handwriting"
         includeHandwriting = handwritingOnly || arguments?.getString("focus") == null
         sharedInputOnly = arguments?.getString("focus") == "shared_input"
@@ -77,6 +79,14 @@ class SmokeInstrumentation : Instrumentation() {
     }
     override fun onStart() {
         try {
+            if (voiceFocus == null || voiceFocus == "voice" || voiceFocus == "voice_sample") {
+                passed += VoiceChecks.run(this, voiceFocus == "voice_sample")
+                if (voiceFocus == "voice_sample") passed += HandwritingChecks.run(this, voiceOnly = true)
+                if (voiceFocus != null) {
+                    finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")) })
+                    return
+                }
+            }
             if (includeHandwriting) {
                 passed += HandwritingChecks.run(this)
                 if (handwritingOnly) {

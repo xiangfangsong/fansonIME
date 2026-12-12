@@ -130,7 +130,7 @@ class HandwritingBoard(private val ui: Ui, private val ink: HandwritingControlle
 fun addHandwritingKeyboard(
     ui: Ui, container: LinearLayout, keyHeight: Int, ink: HandwritingController,
     canWrite: () -> Boolean, setOutput: (HandwritingOutput) -> Unit,
-    space: () -> Unit, delete: Button, enter: Button
+    space: Button, delete: Button, enter: Button
 ): HandwritingBoard {
     val board = HandwritingBoard(ui, ink, canWrite)
     container.addView(board, LinearLayout.LayoutParams(-1, ui.context.dp(keyHeight * 4)).apply {
@@ -165,7 +165,7 @@ fun addHandwritingKeyboard(
     ui.addWeighted(row, ui.iconButton(R.drawable.ic_clear_ink, "清空笔迹") {
         board.cancelGesture(); ink.clear(); board.invalidate()
     }, height = keyHeight)
-    ui.addWeighted(row, ui.iconButton(R.drawable.ic_space, "空格", action = space), height = keyHeight)
+    ui.addWeighted(row, space, height = keyHeight)
     ui.addWeighted(row, delete, height = keyHeight)
     ui.addWeighted(row, enter, height = keyHeight)
     container.addView(row)

@@ -156,7 +156,7 @@ python tools\verify_assets.py
 - 面板对敏感或隐私会话内容默认遮挡，可由用户主动显示；更换快照时重置显示授权。粘贴当前值前重新读取，若有变化要求重新选择；历史粘贴按 id 重新读取有效条目。
 - 退出面板和失效会话释放快照与预览文字。emoji 成功提交且非 `privateField` 时才累加次数；五笔只有开启学习、非隐私、非内部搜索且平台接受的候选提交才增加衰减分数，密码/隐私五笔也不使用个人排序。其余普通输入及读音查询不保存正文历史；词频不保存逐次事件或整段正文。
 
-Manifest 仅申请 `VIBRATE`；IME 服务导出并由 `BIND_INPUT_METHOD` 保护，启动 Activity 导出供桌面启用。`allowBackup=false` 同时配合 `backup_rules.xml`、`data_extraction_rules.xml` 排除云备份和设备迁移；数据位于无备份私有目录。无网络权限、无输入日志是维护约束，新增依赖、日志和外部组件时必须核对最终 APK。
+Manifest 声明 `VIBRATE` 及 `RECORD_AUDIO`。仅在用户触发听写后由非导出的授权页请求麦克风。音频和听写预览仅保存在内存，私有目录缓存公共模型。见 [语音维护](VOICE.md)；IME 服务导出并由 `BIND_INPUT_METHOD` 保护，启动 Activity 导出供桌面启用。`allowBackup=false` 同时配合 `backup_rules.xml`、`data_extraction_rules.xml` 排除云备份和设备迁移；数据位于无备份私有目录。无网络权限、无输入日志是维护约束，新增依赖、日志和外部组件时必须核对最终 APK。
 
 0.4.2 的英语句首判断会在边界操作调用宿主 getCursorCapsMode；位置核对仍只请求 0 个周边字符。不记录、学习或保存英语正文。32 项缩写为原创静态规则，无新增第三方词库、权限、依赖或后台任务；字段/回调边界见 [维护说明](ENGLISH_INPUT.md)。
 

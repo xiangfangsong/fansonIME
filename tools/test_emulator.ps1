@@ -1,4 +1,4 @@
-param([string]$Serial = 'emulator-5580', [ValidateSet('all', 'keyboard_shortcuts', 'pinyin', 'backup', 'candidates', 'input_regressions', 'input_tail', 'english_proper_names', 'lexicon_hanja', 'shared_input', 'calculator', 'handwriting')][string]$Focus = 'all')
+param([string]$Serial = 'emulator-5580', [ValidateSet('all', 'keyboard_shortcuts', 'pinyin', 'backup', 'candidates', 'input_regressions', 'input_tail', 'english_proper_names', 'lexicon_hanja', 'shared_input', 'calculator', 'handwriting', 'voice', 'voice_sample')][string]$Focus = 'all')
 $ErrorActionPreference = 'Stop'
 # Never use a physical phone, and never pick a device implicitly.
 if ($Serial -notmatch '^emulator-\d+$') { throw 'This smoke test is restricted to emulators.' }

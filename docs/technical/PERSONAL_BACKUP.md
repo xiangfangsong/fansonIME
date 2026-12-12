@@ -47,7 +47,7 @@
 
 ## 权限和隐私
 
-最低 Android 12 / API31，使用 `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` 和 `CATEGORY_OPENABLE`，只读写返回的单文件 `content:` URI。不申请存储、所有文件、媒体、网络、相机权限、目录或长期 URI 授权；Manifest 仍仅 VIBRATE。见 [Android SAF 官方说明](https://developer.android.com/training/data-storage/shared/documents-files)。
+最低 Android 12 / API31，使用 `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` 和 `CATEGORY_OPENABLE`，只读写返回的单文件 `content:` URI。不申请存储、所有文件、媒体、网络、相机权限、目录或长期 URI 授权；0.8.0 的麦克风权限仅用于语音输入，个人备份不含录音、识别文本或模型。见 [Android SAF 官方说明](https://developer.android.com/training/data-storage/shared/documents-files)。
 
 系统授予所选文件访问权，应用没有全部存储访问权。JSON 为明文，可由用户选择的云文件提供方保存，输入法自身无网络权限。导出页说明内容与保管责任；原系统备份/迁移排除保持。无新依赖、第三方内容或日志。
 

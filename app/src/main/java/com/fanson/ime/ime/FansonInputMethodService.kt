@@ -14,6 +14,10 @@ import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.widget.*
 import com.fanson.ime.R
+import com.fanson.ime.voice.MicrophoneActivity
+import com.fanson.ime.voice.VoiceController
+import com.fanson.ime.voice.VoicePanel
+import com.fanson.ime.voice.attachVoiceGesture
 import com.fanson.ime.clipboard.CLIPBOARD_TTL_MINUTES
 import com.fanson.ime.clipboard.ClipboardController
 import com.fanson.ime.clipboard.ClipboardSnapshot
@@ -81,6 +85,7 @@ class FansonInputMethodService : InputMethodService() {
     private lateinit var languagePreferences: LanguagePreferences
     private lateinit var clipboard: ClipboardController
     private lateinit var handwriting: HandwritingController
+    private val voice = VoiceController(this)
     private var handwritingBoard: HandwritingBoard? = null
     private lateinit var ui: Ui
     private var root: LinearLayout? = null
@@ -206,6 +211,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
+        if (voice.active) voice.cancel()
         ui = Ui(this, Palette.of(this, store.get("theme", "system")))
         return ui.column().also { root = it; render() }
     }
@@ -261,6 +267,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun invalidateSession() {
+        if (voice.active) voice.cancel()
         hanja.cancel(notify = false)
         handwriting.clear(notify = false)
         rootCard?.dismiss()
@@ -293,6 +300,7 @@ class FansonInputMethodService : InputMethodService() {
         super.onFinishInput()
     }
     override fun onWindowHidden() {
+        if (voice.active) voice.cancel()
         super.onWindowHidden()
         calculator.reset()
         frequency?.saveOnHidden()
@@ -600,7 +608,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun render() {
-        if (destroyed) return
+        if (destroyed || voice.active) return
         rootCard?.dismiss(); rootCard = null
         languagePopup?.dismiss(); languagePopup = null
         val container = root ?: return
@@ -831,7 +839,8 @@ class FansonInputMethodService : InputMethodService() {
         handwritingBoard = addHandwritingKeyboard(
             ui, container, keyHeight, handwriting, { ready && showingHandwriting },
             { mode -> store.put("handwriting_output", mode.name); handwriting.setOutput(mode) },
-            ::space, deleteButton(icon = true), ui.iconButton(R.drawable.ic_enter, enterLabel(), true, action = ::enter)
+            voiceSpace(ui.iconButton(R.drawable.ic_space, "空格", action = ::space)),
+            deleteButton(icon = true), ui.iconButton(R.drawable.ic_enter, enterLabel(), true, action = ::enter)
         )
     }
     private fun releaseClip() {
@@ -923,8 +932,7 @@ class FansonInputMethodService : InputMethodService() {
         }.apply { isSelected = spelling && !password; isEnabled = !password || showNumberRow }
         ui.addWeighted(bottom, languageKey, 1.2f, keyHeight)
         ui.addWeighted(bottom, ui.punctuationButton(if (chinese) "，" else ",", KeyboardShortcuts.comma(chinese, showNumberRow), ::keyboardPunctuation), .8f, keyHeight)
-        val space = spaceButton(showLanguage = true)
-        space.setOnLongClickListener { showCursorControls(); true }
+        val space = voiceSpace(spaceButton(showLanguage = true))
         ui.addWeighted(bottom, space, 3.3f, keyHeight)
         ui.addWeighted(bottom, ui.punctuationButton(if (chinese) "。" else ".", KeyboardShortcuts.period(chinese), ::keyboardPunctuation), .8f, keyHeight)
         ui.addWeighted(bottom, enterButton(), 1.4f, keyHeight)
@@ -1083,6 +1091,10 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && voice.active) {
+            dismissVoice()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && languagePopup?.isShowing == true) {
             languagePopup?.dismiss(); return true
         }
@@ -1186,6 +1198,41 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(ui.text("当前内容与历史均在 $CLIPBOARD_TTL_MINUTES 分钟后过期 · 敏感内容不入历史", 11f, ui.palette.muted))
     }
 
+    private fun dismissVoice() {
+        voice.cancel()
+        render()
+    }
+
+    private fun voiceSpace(key: Button): Button = key.apply {
+        if (password || emojiSearching || panel != "keyboard") {
+            setOnLongClickListener { showCursorControls(); true }
+        } else attachVoiceGesture(::showCursorControls) {
+            if (!isAttachedToWindow || !isInputViewShown || password || emojiSearching) return@attachVoiceGesture
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                startActivity(Intent(this@FansonInputMethodService, MicrophoneActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else resolveThen {
+                if (isAttachedToWindow && isInputViewShown && panel == "keyboard" && !voice.active &&
+                    !password && !emojiSearching) beginVoice()
+            }
+        }
+    }
+
+    private fun beginVoice() {
+        val container = root ?: return
+        val token = session.get()
+        cancelRepeat()
+        rootCard?.dismiss()
+        languagePopup?.dismiss()
+        val view = VoicePanel(ui, container, ::dismissVoice) { sentence ->
+            val accepted = voice.active && token == session.get() && isInputViewShown &&
+                !password && !emojiSearching && commitText(sentence)
+            if (accepted) dismissVoice()
+            accepted
+        }
+        voice.start(view)
+    }
+
     private fun showCursorControls() {
         resolveThen {
             body?.removeAllViews()
@@ -1213,6 +1260,7 @@ class FansonInputMethodService : InputMethodService() {
 
     override fun onDestroy() {
         destroyed = true
+        voice.close()
         calculator.reset()
         invalidateSession()
         handwriting.close()

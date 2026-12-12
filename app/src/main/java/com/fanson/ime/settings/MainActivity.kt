@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         ui.addWeighted(backupButtons, ui.button("导入 JSON 备份") { backup.import() })
         page.addView(backupButtons)
         page.addView(ui.text("通过系统文件选择器备份或还原，可分别选择短语、emoji 使用记录、五笔词频和设置，无需存储权限。", 13f, ui.palette.muted))
-        page.addView(ui.text("安装包无网络权限；无账号、广告、统计或云词库，不保存整段输入历史。五笔默认在本机学习候选使用习惯，最多保存两万条衰减词频，收起键盘后批量保存；密码、禁止个性化学习的输入框和表情搜索不学习。另保存 emoji 使用次数与最近顺序，以及最近 10 项普通文本剪贴板历史。所有个人数据均排除系统备份。", 15f))
+        page.addView(ui.text("长按空格后上滑，松开即可听写普通话。麦克风仅用于本机识别，不保存录音。安装包无网络权限；无账号、广告、统计或云词库，不保存整段输入历史。五笔默认在本机学习候选使用习惯，最多保存两万条衰减词频，收起键盘后批量保存；密码、禁止个性化学习的输入框和表情搜索不学习。另保存 emoji 使用次数与最近顺序，以及最近 10 项普通文本剪贴板历史。所有个人数据均排除系统备份。", 15f))
         page.addView(ui.text("输入法作为系统默认输入法且服务运行时记录后续复制内容，标记为敏感的内容不存入历史。剪贴板「一键清空」同时清除系统当前内容和本输入法历史，其他应用的历史需分别管理。", 13f, ui.palette.muted))
         clearButton("清空自定义短语", "删除全部手动短语及随之失效的学习记录；其他五笔词频、emoji 次数、设置和剪贴板保留。", "已清空自定义短语") { it.clearPhrases() }
         clearButton("清空 emoji 使用次数", "重置 emoji 使用次数与最近顺序；自定义短语、五笔词频、设置和剪贴板保留。", "已清空 emoji 次数") { it.clearEmojiUsage() }
@@ -256,7 +256,7 @@ class MainActivity : Activity() {
         }.setNegativeButton("关闭", null).show()
     }
     private fun showLicenses() {
-        val names = arrayOf("HANDWRITING-NOTICE.txt", "HANDWRITING-ARPHICPL.txt", "HANJA-NOTICE.txt", "LIBHANGUL-HANJA-LICENSE.txt", "WUBI-SUPPLEMENT-NOTICE.txt", "RIME-AUTHORS.txt", "RIME-LGPL-3.0.txt", "GPL-3.0.txt", "UNICODE-LICENSE.txt", "COMPLETION-NOTICE.txt", "OPENCC-AUTHORS.txt", "OPENCC-LICENSE.txt", "CC-BY-SA-4.0.txt", "FREQUENCYWORDS-README.md", "WUBI-ROOTS-NOTICE.txt", "ARPHICPL.TXT", "FONT-COPYRIGHT.txt", "UPSTREAM-FONT-CHANGES.adoc", "PRONUNCIATION-NOTICE.txt", "pinyin-data-MIT.txt", "phrase-pinyin-data-MIT.txt", "PINYIN-NOTICE.txt", "PINYIN-CC-BY-4.0.txt", "PINYIN-LICENSE-SCOPE.md", "PINYIN-UPSTREAM-NOTICE.md", "THUOCL-MIT.txt")
+        val names = arrayOf("VOICE-NOTICE.txt", "VOICE-APACHE-2.0.txt", "HANDWRITING-NOTICE.txt", "HANDWRITING-ARPHICPL.txt", "HANJA-NOTICE.txt", "LIBHANGUL-HANJA-LICENSE.txt", "WUBI-SUPPLEMENT-NOTICE.txt", "RIME-AUTHORS.txt", "RIME-LGPL-3.0.txt", "GPL-3.0.txt", "UNICODE-LICENSE.txt", "COMPLETION-NOTICE.txt", "OPENCC-AUTHORS.txt", "OPENCC-LICENSE.txt", "CC-BY-SA-4.0.txt", "FREQUENCYWORDS-README.md", "WUBI-ROOTS-NOTICE.txt", "ARPHICPL.TXT", "FONT-COPYRIGHT.txt", "UPSTREAM-FONT-CHANGES.adoc", "PRONUNCIATION-NOTICE.txt", "pinyin-data-MIT.txt", "phrase-pinyin-data-MIT.txt", "PINYIN-NOTICE.txt", "PINYIN-CC-BY-4.0.txt", "PINYIN-LICENSE-SCOPE.md", "PINYIN-UPSTREAM-NOTICE.md", "THUOCL-MIT.txt")
         AlertDialog.Builder(this).setTitle("第三方数据许可").setItems(names) { _, i ->
             val scroll = ScrollView(this)
             scroll.addView(ui.text(assets.open("licenses/${names[i]}").bufferedReader().use { it.readText() }, 12f))
