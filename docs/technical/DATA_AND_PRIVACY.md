@@ -73,7 +73,7 @@ PRAGMA user_version=1;
 
 ## 个人数据库
 
-`LocalStore` 直接打开 SQLite，启动时启用 `PRAGMA secure_delete=ON` 并创建下表。当前 `db.version=3`。schema 初始化由进程公共锁及事务保护：低于 1 时沿用删除旧 `favorites` 的处理，低于 2 时新增 `wubi_frequency`，低于 3 时追加剪贴板 `copied_at` 字段。旧历史从迁移时刻起算 30 分钟，保留原 id、文本、顺序及其他个人数据。启用 WAL 以减少隐藏批写阻塞其他连接读取。迁移验证见 [0.6.3 验证](../validation/VALIDATION-0.6.3.md)。
+`LocalStore` 直接打开 SQLite，启动时启用 `PRAGMA secure_delete=ON` 并创建下表。当前 `db.version=3`。schema 初始化由进程公共锁及事务保护：低于 1 时沿用删除旧 `favorites` 的处理，低于 2 时新增 `wubi_frequency`，低于 3 时追加剪贴板 `copied_at` 字段。无时间戳的旧历史从迁移时刻起算，保留原 id、文本、顺序及其他个人数据。当前有效期为 15 分钟，已有时间戳继续使用。启用 WAL 以减少隐藏批写阻塞其他连接读取。迁移验证见 [0.6.3 验证](../validation/VALIDATION-0.6.3.md)。
 
 | 表 | 字段与约束 | 写入及清除规则 |
 | --- | --- | --- |
@@ -149,8 +149,8 @@ python tools\verify_assets.py
 剪贴板的职责分开实现：
 
 - `ClipboardController` 每次确认本应用是默认 IME，只读取每项已有的 `.text`；不使用 URI 强转或下载内容。全部为文本时用换行拼接，输出 TEXT/EMPTY/NON_TEXT/UNAVAILABLE 快照，捕获 `SecurityException`。
-- 服务在启动和复制回调调用 `captureClipboard()`；锁屏时跳过，在非 `privateField`、文本且非敏感时交给 store。记录使用系统 `ClipDescription.timestamp`，同一次复制重复读取不续期；缺失、已满 30 分钟或晚于当前时刻的复制时间戳不写历史。监听属于服务生命周期，面板隐藏仍可记录。[Android 时间戳接口](https://developer.android.com/reference/android/content/ClipDescription#getTimestamp())
-- 每次 `onStartInputView()` 删除过期或复制时间晚于当前时刻的本地历史。历史查询和点选按相同的有效时间窗口校验。Android 单独管理系统当前剪贴板；手动「一键清空」同时清除两处。
+- 服务在启动和复制回调调用 `captureClipboard()`。锁屏时跳过，非 `privateField`、文本且非敏感时交给 store。记录使用系统 `ClipDescription.timestamp`，同一次复制重复读取不续期。缺失、已满 15 分钟或晚于当前时刻的时间戳不写历史。监听属于服务生命周期，面板隐藏仍可记录。[Android 时间戳接口](https://developer.android.com/reference/android/content/ClipDescription#getTimestamp())
+- 每次 `onStartInputView()` 删除过期或复制时间晚于当前时刻的本地历史，历史查询和点选也检查有效时间窗口。设备解锁且本应用为默认输入法时，`ClipboardController` 读取当前剪贴板的时间戳，确认满 15 分钟即调用系统清除接口。打开面板及粘贴当前项时也执行这项检查。时间戳缺失、晚于当前时刻或系统限制访问时保留当前项。手动「一键清空」同时清除两处。[Android 剪贴板接口](https://developer.android.com/reference/android/content/ClipboardManager)
 - 面板对敏感或隐私会话内容默认遮挡，可由用户主动显示；更换快照时重置显示授权。粘贴当前值前重新读取，若有变化要求重新选择；历史粘贴按 id 重新读取有效条目。
 - 退出面板和失效会话释放快照与预览文字。emoji 成功提交且非 `privateField` 时才累加次数；五笔只有开启学习、非隐私、非内部搜索且平台接受的候选提交才增加衰减分数，密码/隐私五笔也不使用个人排序。其余普通输入及读音查询不保存正文历史；词频不保存逐次事件或整段正文。
 

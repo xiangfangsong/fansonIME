@@ -11,7 +11,7 @@ object ClipboardHistoryChecks {
         val fixture = File.createTempFile("clipboard-v2-", ".db", context.cacheDir)
         try {
             val migratedAt = 1_800_000_000_000L
-            val ttl = 30 * 60 * 1000L
+            val ttl = 15 * 60 * 1000L
             var now = migratedAt
             SQLiteDatabase.openOrCreateDatabase(fixture, null).use { old ->
                 old.execSQL("CREATE TABLE clipboard_history(id INTEGER PRIMARY KEY AUTOINCREMENT,text TEXT NOT NULL UNIQUE)")

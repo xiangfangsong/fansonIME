@@ -1,6 +1,6 @@
 # 技术文档入口
 
-当前开发版 **0.6.3 / 29** 补充常用五笔地名，并在键盘弹出时删除已满 30 分钟的本地剪贴板历史。见 [词库](LEXICON_AND_HANJA.md)、[数据与隐私](DATA_AND_PRIVACY.md) 和 [0.6.3 验证](../validation/VALIDATION-0.6.3.md)。
+当前开发版 **0.6.3 / 29** 补充常用五笔地名，同版本后续修复将系统当前剪贴板和本地历史的有效期统一为 15 分钟。见 [词库](LEXICON_AND_HANJA.md)、[数据与隐私](DATA_AND_PRIVACY.md) 和 [剪贴板修复验证](../validation/VALIDATION-0.6.3.md#2026-12-12-剪贴板过期修复)。
 
 此前 **0.6.2 / 28** 支持默认关闭的算式计算候选。以有界的正文快照计算，在点选时重核对光标和原式。用户真机试用暂未发现问题，已授权提交。见 [输入链路](INPUT_PIPELINE.md)、[方案](proposals/2026-11-29-calculation-candidates.md) 与 [0.6.2 验证](../validation/VALIDATION-0.6.2.md)。
 

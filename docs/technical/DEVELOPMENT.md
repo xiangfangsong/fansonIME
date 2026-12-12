@@ -1,6 +1,6 @@
 # 开发与验证
 
-0.6.3 地名验证用 `python tools/test_wubi_builder.py`、`python tools/verify_assets.py` 及 `-Focus lexicon_hanja`。默认全套额外使用合成旧库和可控时钟检查剪贴板迁移、30 分钟边界和重复时间戳，并在真实键盘弹出后核对过期行从 SQLite 删除、当前系统内容仍可见。实际验证见 [0.6.3](../validation/VALIDATION-0.6.3.md)。
+0.6.3 地名验证用 `python tools/test_wubi_builder.py`、`python tools/verify_assets.py` 及 `-Focus lexicon_hanja`。同版本剪贴板修复的检查包含于默认全套及 `-Focus input_tail`，用合成旧库和可控时钟验证迁移、15 分钟边界和重复时间戳。真实键盘弹出后分别核对过期 SQLite 行及系统当前剪贴板，另核对已过期的当前预览无法粘贴。实际验证见 [剪贴板修复验证](../validation/VALIDATION-0.6.3.md#2026-12-12-剪贴板过期修复)。
 
 0.6.2 新增 `ArithmeticTest`、文本字段策略测试和 `CalculatorChecks`，专项使用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus calculator`，默认全套也包含。模拟器用合成 EditText 核对请求范围和次数、数字键盘与符号入口、退格与光标、过期候选以及数值/密码/未知位置边界。实际命令和结果见 [0.6.2 验证](../validation/VALIDATION-0.6.2.md)。
 

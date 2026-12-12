@@ -2,6 +2,7 @@ package com.fanson.ime.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import com.fanson.ime.clipboard.CLIPBOARD_TTL_MILLIS
 import com.fanson.ime.engine.Candidate
 import com.fanson.ime.engine.Lexicon
 import com.fanson.ime.engine.FrequencyKey
@@ -17,7 +18,6 @@ class LocalStore(file: File, private val now: () -> Long = System::currentTimeMi
     constructor(context: Context) : this(File(context.noBackupFilesDir, "personal.db"))
     companion object {
         private val schemaLock = Any()
-        private const val CLIPBOARD_TTL_MILLIS = 30 * 60 * 1000L
     }
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null)
     init {

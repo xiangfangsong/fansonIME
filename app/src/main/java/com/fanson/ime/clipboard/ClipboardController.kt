@@ -1,16 +1,21 @@
 package com.fanson.ime.clipboard
 
+import android.app.KeyguardManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.provider.Settings
+
+internal const val CLIPBOARD_TTL_MINUTES = 15
+internal const val CLIPBOARD_TTL_MILLIS = CLIPBOARD_TTL_MINUTES * 60 * 1000L
 
 data class ClipboardSnapshot(val kind: Kind, val text: String? = null, val sensitive: Boolean = false, val copiedAt: Long = 0) {
     enum class Kind { TEXT, EMPTY, NON_TEXT, UNAVAILABLE }
 }
 
 /** The primary clip is never cached here, persisted, logged, or coerced from a URI. */
-class ClipboardController(context: Context) {
+class ClipboardController(context: Context, private val now: () -> Long = System::currentTimeMillis) {
     private val manager = context.getSystemService(ClipboardManager::class.java)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val appContext = context.applicationContext
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
@@ -41,6 +46,24 @@ class ClipboardController(context: Context) {
 
     fun clear(): Boolean = try { if (!isDefaultIme()) false else { manager.clearPrimaryClip(); !manager.hasPrimaryClip() } }
     catch (_: SecurityException) { false }
+
+    fun clearExpiredPrimaryClip() {
+        try {
+            if (!isDefaultIme() || keyguard.isDeviceLocked) return
+            val cutoff = now() - CLIPBOARD_TTL_MILLIS
+            val copiedAt = manager.primaryClipDescription?.timestamp ?: return
+            if (copiedAt > 0 && copiedAt <= cutoff) {
+                manager.clearPrimaryClip()
+            }
+        } catch (_: SecurityException) {
+            // Leave the system clipboard alone when access is restricted.
+        }
+    }
+
+    fun readCurrent(): ClipboardSnapshot {
+        clearExpiredPrimaryClip()
+        return read()
+    }
 
     fun observe(changed: () -> Unit) {
         stop()

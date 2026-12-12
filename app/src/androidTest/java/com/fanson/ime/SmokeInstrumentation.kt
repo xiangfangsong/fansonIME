@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -14,6 +15,7 @@ import android.view.inspector.WindowInspector
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import com.fanson.ime.clipboard.ClipboardController
 import com.fanson.ime.data.LocalStore
 import com.fanson.ime.data.WubiRepository
 import com.fanson.ime.data.PronunciationRepository
@@ -31,6 +33,7 @@ import com.fanson.ime.keyboard.Ui
 import com.fanson.ime.keyboard.SymbolCatalog
 import com.fanson.ime.keyboard.SymbolPanel
 import com.fanson.ime.keyboard.dp
+import com.fanson.ime.ime.FansonInputMethodService
 import com.fanson.ime.settings.MainActivity
 import com.fanson.ime.settings.LanguagePreferences
 import java.io.File
@@ -1412,7 +1415,7 @@ class SmokeInstrumentation : Instrumentation() {
                     check(it.moveToFirst() && it.getLong(0) == platformTimestamp && platformTimestamp > 0)
                 }
                 disk.execSQL("INSERT INTO clipboard_history(text,copied_at) VALUES(?,?)",
-                    arrayOf(expiredText, System.currentTimeMillis() - 31 * 60 * 1000L))
+                    arrayOf(expiredText, System.currentTimeMillis() - 16 * 60 * 1000L))
                 runOnMainSync { manager.showSoftInput(editor, android.view.inputmethod.InputMethodManager.SHOW_FORCED) }
                 await { findButton("剪贴板") != null }
                 disk.rawQuery("SELECT text FROM clipboard_history", null).use {
@@ -1421,8 +1424,58 @@ class SmokeInstrumentation : Instrumentation() {
             }
             click("剪贴板"); await { findText("隐藏键盘复制") != null }
             check(findText(expiredText) == null)
-            passed += "clipboard_keyboard_show_purges_only_expired_history"
-            runOnMainSync { targetContext.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+            passed += "clipboard_keyboard_show_keeps_fresh_clip_and_purges_expired_history"
+            click("‹ 返回键盘")
+            val toolbar = checkNotNull(findButton("剪贴板"))
+            var imeContext = toolbar.context
+            while (imeContext !is FansonInputMethodService && imeContext is ContextWrapper) imeContext = imeContext.baseContext
+            val service = imeContext as FansonInputMethodService
+            val controllerField = FansonInputMethodService::class.java.getDeclaredField("clipboard").apply { isAccessible = true }
+            lateinit var originalController: ClipboardController
+            val systemClipboard = targetContext.getSystemService(ClipboardManager::class.java)
+            val ttl = 15 * 60 * 1000L
+            var clipboardNow = platformTimestamp + ttl - 1
+            runOnMainSync {
+                originalController = controllerField.get(service) as ClipboardController
+                controllerField.set(service, ClipboardController(service) { clipboardNow })
+                manager.hideSoftInputFromWindow(editor.windowToken, 0)
+            }
+            try {
+                await { findButton("剪贴板") == null }
+                runOnMainSync { manager.showSoftInput(editor, android.view.inputmethod.InputMethodManager.SHOW_FORCED) }
+                await { findButton("剪贴板") != null }
+                click("剪贴板"); await { findText("隐藏键盘复制") != null }
+                runOnMainSync {
+                    check(systemClipboard.primaryClipDescription?.timestamp == platformTimestamp)
+                    check(findButtonOnMain("粘贴到输入框").isEnabled)
+                }
+                passed += "clipboard_current_kept_one_millisecond_before_expiry"
+
+                val beforePaste = editor.text.toString()
+                runOnMainSync { clipboardNow++ }
+                click("粘贴到输入框"); await { findText("剪贴板为空") != null }
+                runOnMainSync { check(!systemClipboard.hasPrimaryClip() && editor.text.toString() == beforePaste) }
+                passed += "clipboard_current_paste_rechecks_exact_expiry"
+
+                runOnMainSync { manager.hideSoftInputFromWindow(editor.windowToken, 0) }
+                await { findButton("剪贴板") == null }
+                LocalStore(targetContext).use { it.clearClipboardHistory() }
+                runOnMainSync { systemClipboard.setPrimaryClip(ClipData.newPlainText("test", "等待键盘弹出清理")) }
+                await { LocalStore(targetContext).use { it.clipboardHistory().singleOrNull()?.text == "等待键盘弹出清理" } }
+                runOnMainSync {
+                    clipboardNow = checkNotNull(systemClipboard.primaryClipDescription).timestamp + ttl
+                    manager.showSoftInput(editor, android.view.inputmethod.InputMethodManager.SHOW_FORCED)
+                }
+                await { findButton("剪贴板") != null }
+                // Read the actual system clipboard before opening the panel, which also checks expiry.
+                runOnMainSync { check(!systemClipboard.hasPrimaryClip()) }
+                passed += "clipboard_keyboard_show_clears_expired_system_clip"
+            } finally {
+                runOnMainSync {
+                    controllerField.set(service, originalController)
+                    systemClipboard.clearPrimaryClip()
+                }
+            }
             LocalStore(targetContext).use { it.clearClipboardHistory() }
             LocalStore(targetContext).use { it.put("wubi_frequency", "true") }
             runOnMainSync { activity.finish() }

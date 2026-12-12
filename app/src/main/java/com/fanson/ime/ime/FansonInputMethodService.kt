@@ -14,6 +14,7 @@ import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.widget.*
 import com.fanson.ime.R
+import com.fanson.ime.clipboard.CLIPBOARD_TTL_MINUTES
 import com.fanson.ime.clipboard.ClipboardController
 import com.fanson.ime.clipboard.ClipboardSnapshot
 import com.fanson.ime.data.LocalStore
@@ -208,6 +209,7 @@ class FansonInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         store.purgeExpiredClipboardHistory()
+        clipboard.clearExpiredPrimaryClip()
         readSettings()
         if (english && currentCode.isEmpty()) resetEnglishPosition()
         refreshEnglishCase()
@@ -1045,7 +1047,7 @@ class FansonInputMethodService : InputMethodService() {
         }
         return latest
     }
-    private fun refreshClipboard(latest: ClipboardSnapshot? = clipboard.read()) {
+    private fun refreshClipboard(latest: ClipboardSnapshot? = clipboard.readCurrent()) {
         if (latest != clipboardSnapshot) { clipboardRevealed = false; clipboardExpanded = false }
         clipboardSnapshot = latest
     }
@@ -1057,7 +1059,7 @@ class FansonInputMethodService : InputMethodService() {
         } else commitText(entry.text)
     }
     private fun renderClipboard(container: LinearLayout) {
-        val snapshot = clipboardSnapshot ?: clipboard.read().also { clipboardSnapshot = it }
+        val snapshot = clipboardSnapshot ?: clipboard.readCurrent().also { clipboardSnapshot = it }
         val row = ui.row()
         ui.addWeighted(row, ui.button("‹ 返回键盘") { switchPanel("clipboard") }.apply { textSize = 13f }, 2f, 42)
         ui.addWeighted(row, ui.button("一键清空", true) {
@@ -1085,13 +1087,18 @@ class FansonInputMethodService : InputMethodService() {
             contents.addView(ui.button(if (clipboardExpanded) "收起长文本" else "展开长文本（最多显示 10 万字符，粘贴使用全文）") { clipboardExpanded = !clipboardExpanded; renderBody() }.apply { textSize = 12f }, LinearLayout.LayoutParams(-1, dp(36)))
         }
         val paste = ui.button("粘贴到输入框", true) {
-            val latest = clipboard.read()
-            if (latest != clipboardSnapshot) { clipboardSnapshot = latest; clipboardRevealed = false; renderBody(); hint("剪贴板已更新，请重新选择粘贴") }
-            else latest.text?.let { value -> resolveThen { commitText(value) } }
+            resolveThen {
+                val latest = clipboard.readCurrent()
+                if (latest != snapshot || latest != clipboardSnapshot) {
+                    refreshClipboard(latest)
+                    renderBody()
+                    hint("剪贴板已更新，请重新选择粘贴")
+                } else latest.text?.let(::commitText)
+            }
         }.apply { isEnabled = snapshot.kind == ClipboardSnapshot.Kind.TEXT }
         contents.addView(paste, LinearLayout.LayoutParams(-1, dp(44)))
         val history = store.clipboardHistory()
-        contents.addView(ui.text("剪贴板历史 ${history.size} / 10 项 · 30 分钟过期", 12f, ui.palette.muted))
+        contents.addView(ui.text("剪贴板历史 ${history.size} / 10 项", 12f, ui.palette.muted))
         val historyHidden = privateField && !clipboardRevealed
         if (historyHidden && history.isNotEmpty()) {
             contents.addView(ui.text("历史内容已遮挡", 14f))
@@ -1126,7 +1133,7 @@ class FansonInputMethodService : InputMethodService() {
         }
         scroll.addView(contents)
         container.addView(scroll, LinearLayout.LayoutParams(-1, dp(keyHeight * 4)).apply { setMargins(dp(3), dp(6), dp(3), dp(6)) })
-        container.addView(ui.text("最近 10 项仅存本机 · 敏感内容不入历史", 11f, ui.palette.muted))
+        container.addView(ui.text("当前内容与历史均在 $CLIPBOARD_TTL_MINUTES 分钟后过期 · 敏感内容不入历史", 11f, ui.palette.muted))
     }
 
     private fun showCursorControls() {

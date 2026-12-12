@@ -57,3 +57,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_emulator.ps1 -Ser
 - 签名产物 `dist/FansonIME-0.6.3-release.apk` 为 60,978,224 字节，SHA-256 为 `2d645aaeec0a235ea1bc1e5a8bff6cbc7b6c4204b0be0c6c1522637773f99cf1`，附本地校验文件。
 - `adb -s <指定真机> install -r dist/FansonIME-0.6.3-release.apk` 返回 `Success`。核对版本升至 0.6.3 / 29，更新时间为 2026-12-11 22:36:33，应用 UID、首次安装时间和默认输入法保持。安装后的公开 APK 与签名归档 SHA-256 一致。
 - 用户验收通过并授权提交。提交前再次运行 `python -X utf8 tools/test_wubi_builder.py` 和 `python -X utf8 tools/verify_assets.py`，8 项构建期测试及资源检查均通过。
+
+## 2026-12-12 剪贴板过期修复
+
+沿用版本 0.6.3 / 29，基于 `444b87a`。用户反馈从空剪贴板复制后，次日弹出键盘仍显示该条文字。原回归明确保留系统当前剪贴板，服务弹出时只删除 `clipboard_history` 的过期行，面板「当前内容」仍从 Android 读取。修复将两处有效期统一为 15 分钟，并在键盘弹出时检查系统当前项。打开面板和粘贴当前项也检查有效期。现行规则见 [数据与隐私](../technical/DATA_AND_PRIVACY.md)。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_debug.ps1 -Offline
+.\gradlew.bat :app:assembleRelease :app:lintRelease --offline --console=plain
+.\gradlew.bat :app:assembleDebugAndroidTest --offline --console=plain
+.\gradlew.bat :app:lintDebug --offline --console=plain
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/start_test_emulator.ps1 -Port 5580
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_emulator.ps1 -Serial emulator-5580 -Focus input_tail
+git diff --check
+```
+
+- 资源校验、Debug 和测试 APK 构建、未签名 Release 构建及 Debug/Release Lint 任务通过。183 项 JVM 检查通过。Release Lint 仍报告一条既有未使用图标警告。测试编译报告 `SHOW_FORCED` 弃用警告。
+- `aapt dump badging` 和 `aapt dump permissions` 确认 Debug 与未签名 Release 均为 `com.fanson.ime` 0.6.3 / 29，权限只有 `android.permission.VIBRATE`。
+- 服务重启中断了首次 `input_tail` 的结果采集。重新运行后 126 组通过，退出码 0，`INSTRUMENTATION_CODE: -1`。测试在项目隔离模拟器使用合成剪贴板并注入时钟，检查真实键盘弹出后删除过期历史和系统当前项，以及面板停留到期时阻止粘贴。日志位于本机 `.local/emulator-20261212-clipboard-retry.log`。
+- 最终测试 APK 增加了系统当前项在 14:59.999 时仍存在、粘贴按钮仍可用的直接断言。`input_tail` 复跑 126 组全部通过，退出码 0，`INSTRUMENTATION_CODE: -1`，日志为本机 `.local/emulator-20261212-clipboard-final.log`。本轮执行 `input_tail` 定向回归。
+- 在 API 31 模拟器截图核对面板底部的 15 分钟说明完整显示。截图为本机 `.local/clipboard-20261212-panel.png`，仅含合成数据。
+- 本轮保留项目自有 API 31 AVD。
+
+### 2026-12-12 真机覆盖安装
+
+- 用户确认 15 分钟清理规则并授权真机安装。提前告知后，核对唯一连接的 HUAWEI NOH-AN00（API 31）。升级前的公开 APK 与上一版 `dist/FansonIME-0.6.3-release.apk` 的 SHA-256 一致。
+- 用同一正式证书签名已验证的 Release，`apksigner verify --verbose --print-certs` 确认证书与手机原包一致。`zipalign -c 4` 通过，70 个原 APK 条目逐一比对内容一致。`aapt dump badging` 和 `aapt dump permissions` 确认包名 `com.fanson.ime`、版本 0.6.3 / 29，权限为 `android.permission.VIBRATE`。
+- 修复包保存为 `dist/FansonIME-0.6.3-clipboard-fix-release.apk`，共 60,978,224 字节。SHA-256 为 `8b588841e081e26333bc152fb41138dc492c1a3a5f14c07bf1ceee7af289a3fd`，附本机校验文件。
+- `adb -s <指定真机> install -r dist/FansonIME-0.6.3-clipboard-fix-release.apk` 返回 `Success`，更新时间为 2026-12-12 12:53:42。安装后的公开 APK 与签名修复包 SHA-256 一致，应用 UID、首次安装时间和默认输入法一致。真机只执行了覆盖安装及包信息核对，实际等待 15 分钟的剪贴板验收仍待用户试用。
+- 用户在安装后授权提交本轮改动。提交时以模拟器定向回归和真机安装核对为验证依据。

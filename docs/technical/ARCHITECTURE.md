@@ -83,7 +83,7 @@ flowchart TD
 | 回调或动作 | 当前处理 |
 | --- | --- |
 | `onStartInput()` | `invalidateSession()`；计算 `privateField/password`；通过 `LanguagePreferences` 读取上次主动语言（缺失用默认语言）并应用字段临时覆盖；数字类进入数字页；重置大小写并读取设置 |
-| `onStartInputView()` | 清理过期的本地剪贴板历史，重新读取设置并重绘 |
+| `onStartInputView()` | 清理过期的本地剪贴板历史与系统当前剪贴板，重新读取设置并重绘 |
 | `invalidateSession()` | 递增 `session`；关闭弹层；释放剪贴板预览；取消连删；清空候选、编码、读音及 emoji 搜索/分页状态；同步重置英文和韩语，排队重置五笔 |
 | `onFinishInputView()` | 结束宿主 composing；失效会话；恢复主键盘并重绘 |
 | `onFinishInput()` | 失效会话；清除隐私/密码标志 |
