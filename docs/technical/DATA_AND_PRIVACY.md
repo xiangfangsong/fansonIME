@@ -1,5 +1,7 @@
 # 数据与隐私
 
+0.9.0 增加独立只读 wubi_reverse.db，按文字主键储存五笔实码及组词依据。首次使用时经哈希核对复制到 noBackup。来源为现有中文库，沿用原许可，不含个人记录。短语仍存 personal.db v3，JSON v1 不变。密码与禁止个性化字段不展示新入口内容。
+
 0.8.1 用一份 [chinese.db](ZHUYIN.md) 替代两个只读库。首次使用按哈希复制校验到 noBackup，旧只读缓存可能继续占空间。个人库结构与备份格式不变。注音简繁为本机偏好 `zhuyin_traditional`，默认繁体，不导出。没有新权限、音频或网络处理。
 
 中文手写从 APK 读取 9,574 个笔画模板和 OpenCC 双向单字映射。笔迹只留在会话内存，个人库仅保存 `handwriting_output` 档位及现有语言偏好。资源许可、生成与校验见 [手写维护](HANDWRITING.md)。
@@ -39,7 +41,7 @@ CREATE TABLE wubi(code TEXT,weight INTEGER,id INTEGER,stem TEXT,PRIMARY KEY(code
 CREATE VIEW entries AS SELECT code,text,weight,stem FROM wubi JOIN words USING(id);
 ```
 
-`weight` 是 SQLite 64 位整数，已有值超过 32 位范围；不要改成 Int 保存词频。`stem` 保留上游取码字段，当前运行时候选查询不读取它，也没有把它接入自动生成短语编码的界面。
+`weight` 是 SQLite 64 位整数，已有值超过 32 位范围；不要改成 Int 保存词频。`stem` 保留上游取码字段，当前运行时候选查询不读取它，反查库构建时用它推导组词依据。
 
 `WubiRepository.lookup(code)` 限制 `[a-y]{1,4}`，绑定 SQL 参数，按如下顺序合并：
 

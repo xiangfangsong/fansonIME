@@ -2,7 +2,9 @@
 
 后续开发主线为输入性能与可靠性。项目永久离线。先读 [输入性能路线图与后续功能计划](2026-12-26-input-performance-roadmap.md)，优先排查聊天窗口首键遗漏和高速连打漏键。[手机五笔 100 字/分钟优化方案](proposals/2026-12-27-input-performance.md)已实施首批调整，见[验证记录](../validation/VALIDATION-0.8.1.md#input-performance-implementation)。用户真机试用确认打字明显加快，持续输入速度待量化。
 
-当前开发版 **0.8.1 / 32** 新增[注音与共享中文词库](ZHUYIN.md)。见[方案](proposals/2026-12-12-zhuyin.md)和[验证](../validation/VALIDATION-0.8.1.md)。
+当前开发版 **0.9.0 / 33** 新增五笔编码反查、添加短语自动取码和「符号 → 短语」列表。详见[设计与实施](../technical/proposals/2026-12-27-wubi-0.9.0.md)和[验证记录](../validation/VALIDATION-0.9.0.md)。
+
+此前 **0.8.1 / 32** 新增[注音与共享中文词库](ZHUYIN.md)。见[方案](proposals/2026-12-12-zhuyin.md)和[验证](../validation/VALIDATION-0.8.1.md)。
 
 此前 **0.8.0 / 31** 新增离线中文整句听写。见 [语音维护](VOICE.md)、[实施方案](proposals/2026-12-12-voice.md) 和 [验证记录](../validation/VALIDATION-0.8.0.md)。
 

@@ -53,6 +53,7 @@ import com.fanson.ime.handwriting.addHandwritingKeyboard
 import com.fanson.ime.keyboard.Palette
 import com.fanson.ime.keyboard.KeyboardShortcuts
 import com.fanson.ime.keyboard.HapticFeedback
+import com.fanson.ime.keyboard.CodePopup
 import com.fanson.ime.keyboard.CandidateStrip
 import com.fanson.ime.keyboard.ExpandedCandidateList
 import com.fanson.ime.keyboard.candidateButton
@@ -101,6 +102,17 @@ class FansonInputMethodService : InputMethodService() {
     private var handwritingBoard: HandwritingBoard? = null
     private lateinit var ui: Ui
     private var root: LinearLayout? = null
+    private val codePopup = CodePopup()
+    private val lookupAction: (View, Candidate) -> Unit = lookup@{ anchor, candidate ->
+        val snapshot = displayedCandidates
+        if (!canLookUp || !anchor.isAttachedToWindow || snapshot.none { it === candidate }) return@lookup
+        val token = session.get()
+        codePopup.show(ui, anchor, candidate) {
+            session.get() == token && canLookUp && displayedCandidates === snapshot
+        }
+    }
+    private val canLookUp get() = !destroyed && !privateField && panel == "keyboard" &&
+        !emojiSearching && !hanja.active && (pinyin || zhuyin || showingHandwriting)
     private var candidateRow: CandidateStrip? = null
     private var toolbar: LinearLayout? = null
     private var calculatorButton: Button? = null
@@ -339,6 +351,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun invalidateSession() {
+        codePopup.dismiss()
         if (voice.active) voice.cancel()
         hanja.cancel(notify = false)
         handwriting.clear(notify = false)
@@ -795,6 +808,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun renderCandidates() {
+        codePopup.dismiss()
         if (!expanded) {
             (body?.getChildAt(0) as? ExpandedCandidateList)?.let { stale ->
                 stale.invalidateSnapshot()
@@ -835,7 +849,8 @@ class FansonInputMethodService : InputMethodService() {
             else -> "无匹配，回车提交字母"
         }
         row.submit(displayedCandidates, expanded, noMatch, composition,
-            readings = handwritingCandidates || zhuyin || (wubiKeyboard && showingReadings), fitReadings = handwritingCandidates || zhuyin)
+            readings = handwritingCandidates || zhuyin || (wubiKeyboard && showingReadings), fitReadings = handwritingCandidates || zhuyin,
+            lookup = if (showCandidates && canLookUp) lookupAction else null)
         updatePronunciationKey()
     }
 
@@ -1151,7 +1166,29 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderSymbols(container: LinearLayout) {
-        container.addView(SymbolPanel(ui, keyHeight, ::insertSymbol), LinearLayout.LayoutParams(-1, dp((keyHeight + 4) * 4)))
+        val token = session.get()
+        val connection = currentInputConnection
+        fun current() = !destroyed && !privateField && isInputViewShown && panel == "symbols" &&
+            token == session.get() && connection != null && currentInputConnection === connection
+        val symbols = SymbolPanel(ui, keyHeight, ::insertSymbol,
+            loadPhrases = if (privateField) null else { publish ->
+                worker.execute {
+                    val items = try { store.phrases() } catch (_: Exception) { null }
+                    main.post { if (current()) publish(items) }
+                }
+            },
+            insertPhrase = { item ->
+                if (current()) {
+                    val exists = try { store.hasPhrase(item) } catch (_: Exception) { false }
+                    if (!exists) hint("短语已更新，请重新打开")
+                    else if (!commitText(item.text)) hint("未能插入短语，请核对正文")
+                    else if (current() && symbolAutoReturn) {
+                        panel = "keyboard"
+                        renderCandidates(); renderBody()
+                    }
+                }
+            })
+        container.addView(symbols, LinearLayout.LayoutParams(-1, dp((keyHeight + 4) * 4)))
         val row = ui.row()
         ui.addWeighted(row, ui.button("返回键盘") { switchPanel("symbols") }, height = 44)
         ui.addWeighted(row, deleteButton(), height = 44)
@@ -1160,7 +1197,7 @@ class FansonInputMethodService : InputMethodService() {
         container.addView(row)
     }
     private fun renderExpanded(container: LinearLayout) {
-        container.addView(ExpandedCandidateList(ui, displayedCandidates, zhuyin || showingHandwriting || (chinese && showingReadings), ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
+        container.addView(ExpandedCandidateList(ui, displayedCandidates, zhuyin || showingHandwriting || (chinese && showingReadings), if (canLookUp) lookupAction else null, ::select), LinearLayout.LayoutParams(-1, dp(keyHeight * 4)))
         container.addView(ui.button("返回键盘") { setCandidatesExpanded(false) }, LinearLayout.LayoutParams(-1, dp(44)))
     }
 

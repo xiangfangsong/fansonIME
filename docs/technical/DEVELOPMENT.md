@@ -1,5 +1,7 @@
 # 开发与验证
 
+0.9.0 可单独运行 `python -X utf8 tools/prepare_wubi_reverse.py`，完整重建中文库也会生成该索引。运行 `python -X utf8 tools/verify_assets.py` 校验所有正向五笔记录均可反查。指定隔离模拟器上的 `-Focus pinyin` 含取码、手填保护、短语插入及全拼与临时拼音长按。`zhuyin`、`handwriting` 和 `shared_input` 分别覆盖注音、手写展开和隐私限制。见[验证](../validation/VALIDATION-0.9.0.md)。
+
 0.8.1 输入性能专项仅限指定隔离模拟器。按下文构建后，运行 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus shared_input` 检查选词后按住下一键、模拟延迟就绪、重启、隐私和面板隔离、键缝触摸。`-Focus lexicon_hanja` 检查单码前缀缓存及混合查询耗时。两组均包含在默认全套。`-Focus wubi_speed` 额外运行约六分钟，按绝对时间以每秒 5、15 次系统触摸输入合成词组并核对最终正文，独立于默认全套。按实际耗时和最大注入迟到量判断是否达到节奏，结果不能替代手机人工测试。
 
 0.8.1 从锁定源离线运行 `python -X utf8 tools/prepare_pinyin_data.py` 同时重建三个[中文索引](ZHUYIN.md)。运行 `python -X utf8 tools/verify_assets.py`、`python -X utf8 tools/test_wubi_builder.py`、JVM 和构建检查。专项使用 `tools/test_emulator.ps1 -Serial emulator-5580 -Focus zhuyin`，仅限指定隔离模拟器。

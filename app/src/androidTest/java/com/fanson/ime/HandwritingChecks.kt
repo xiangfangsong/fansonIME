@@ -210,6 +210,10 @@ internal object HandwritingChecks {
             write("一")
             await("first stroke") { candidate("一") != null }
             test.sendStatus(0, Bundle().apply { putLong("handwriting_first_stroke_to_visible_ms", SystemClock.elapsedRealtime() - firstStrokeAt) })
+            main { check(checkNotNull(candidate("一")).performLongClick()) }
+            tap("关闭")
+            await("unchanged handwriting") { candidate("一") != null && board() != null }
+            pass("reverse_code_preserves_ink")
             main {
                 check(candidates().size > 1)
                 check(views().filterIsInstance<CandidateStrip>().single().visibleCandidateCount == candidates().size)
@@ -218,6 +222,12 @@ internal object HandwritingChecks {
             }
             tap("展开候选")
             await("bounded expanded matches") { views().filterIsInstance<ExpandedCandidateList>().any { it.totalCandidateCount in 2..24 } }
+            main {
+                val list = views().filterIsInstance<ExpandedCandidateList>().single()
+                check(descendants(list).filterIsInstance<Button>().first { it.tag is Candidate }.performLongClick())
+            }
+            tap("关闭")
+            main { check(editor.text.isEmpty()) }
             tap("收起候选")
             await("board restored") { board() != null && candidate("一") != null }
             tap("撤一笔")

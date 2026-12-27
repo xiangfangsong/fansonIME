@@ -1,5 +1,7 @@
 # 架构与运行时
 
+0.9.0 的 WubiCodes 使用独立串行队列，仅在候选反查或设置页添加短语时启动。VerifiedDictionary 按资源名分别校验和复制只读库。反查不参与 ready、每键查询和引擎调度。符号页的个人短语列表由现有 worker 在选中该分类后读取。
+
 0.8.1 由 `ChineseDatabase` 校验统一词库。五笔、全拼与注音的查询详见[共享词库](ZHUYIN.md)。`ZhuyinEngine` 与 `PinyinEngine` 复用 `PinyinRepository` 和中文 worker，服务负责正文、搜索路由与会话边界。
 
 0.8.0 的 `VoiceController` 将模型加载、录音和解码放在独立串行线程。主线程持有当前听写会话，服务提交整句。见 [语音维护](VOICE.md)。

@@ -1,5 +1,9 @@
 # 第三方数据与构建工具
 
+## 0.9.0 五笔反查
+
+[生成脚本](../tools/prepare_wubi_reverse.py)从已校验的 chinese.db 提取五笔编码、单字取码依据，生成 wubi_reverse.db。未引入新来源，派生码表保留 LGPL-3.0 和原词汇适用的署名、许可及修改说明。分发时一并提供原数据、锁定记录和生成脚本，APK 内 WUBI-SUPPLEMENT-NOTICE.txt 已记录加工方式。
+
 ## 0.8.1 共享中文词库
 
 `chinese.db` 将 Rime 五笔、万象、THUOCL IT、pinyin-data 与 phrase-pinyin-data 的既有数据按词面合并，并生成独立编码和带调索引。各来源继续适用下列许可。项目补充的两岸词表见 `tools/chinese_regional.txt`。构建入口为 `tools/prepare_pinyin_data.py`，同版本源码、原始数据、锁定记录和转换脚本应随分发提供。APK 内的 `WUBI-SUPPLEMENT-NOTICE.txt` 和 `PINYIN-NOTICE.txt` 记录加工变更。字形转换复用原有 OpenCC 数据。

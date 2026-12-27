@@ -7,20 +7,22 @@ import java.io.File
 import java.security.MessageDigest
 
 /** One immutable file, independent read handles for the IME and settings. */
-internal object ChineseDatabase {
+internal val ChineseDatabase = VerifiedDictionary("chinese")
+
+internal class VerifiedDictionary(private val name: String) {
     private var verified: File? = null
     private var stamp = 0L
 
     @Synchronized fun open(context: Context): SQLiteDatabase {
         val hash = context.assets.open("data_info.json").bufferedReader().use {
-            JSONObject(it.readText()).getJSONObject("assets").getString("chinese.db")
+            JSONObject(it.readText()).getJSONObject("assets").getString("$name.db")
         }
-        val file = File(context.noBackupFilesDir, "chinese-${hash.take(16)}.db")
+        val file = File(context.noBackupFilesDir, "$name-${hash.take(16)}.db")
         if (verified != file || !file.isFile || stamp != file.lastModified()) {
             if (!file.isFile || digest(file) != hash) {
-                val tmp = File.createTempFile("chinese-", ".tmp", context.noBackupFilesDir)
+                val tmp = File.createTempFile("$name-", ".tmp", context.noBackupFilesDir)
                 try {
-                    context.assets.open("chinese.db").use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                    context.assets.open("$name.db").use { input -> tmp.outputStream().use { input.copyTo(it) } }
                     check(digest(tmp) == hash && tmp.renameTo(file)) { "中文词库校验失败" }
                 } finally { tmp.delete() }
             }

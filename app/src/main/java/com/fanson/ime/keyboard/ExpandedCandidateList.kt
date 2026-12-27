@@ -16,6 +16,7 @@ class ExpandedCandidateList(
     private val ui: Ui,
     candidates: List<Candidate>,
     private val readings: Boolean,
+    private val lookup: ((View, Candidate) -> Unit)? = null,
     private val select: (Candidate) -> Unit
 ) : ListView(ui.context) {
     private val snapshot = candidates.toList()
@@ -78,6 +79,7 @@ class ExpandedCandidateList(
         layoutParams = AbsListView.LayoutParams(-1, context.dp(56))
         repeat(pages.columns) {
             val button = candidateButton(ui, Candidate("", ""), readings) {}
+            button.enableCodeLookup(lookup)
             button.setOnClickListener { view -> if (active) (view.tag as? Candidate)?.let(select) }
             val cell = if (readings) HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false; isFillViewport = true

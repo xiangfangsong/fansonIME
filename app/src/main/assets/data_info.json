@@ -41,7 +41,8 @@
     "vosk-model-small-cn-0.22/README": "7362be411c609f2a1c9d2dfe22c2d72555c15eb90bfe47c41772f49ef94840ce",
     "licenses/VOICE-APACHE-2.0.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
     "licenses/VOICE-NOTICE.txt": "36da090859d51db4d2d4919aa4b01beb10734d175af72553b5e34a49adf00964",
-    "chinese.db": "dc8f71e6b0307e408739ca49f1ee68a6059147bdb78be74e132288fc0dd0595e"
+    "chinese.db": "dc8f71e6b0307e408739ca49f1ee68a6059147bdb78be74e132288fc0dd0595e",
+    "wubi_reverse.db": "3a10c2ec06c6980c61ecf5b355c61b4319c2228cc7f06a8530b5de4c63344b04"
   },
   "traditional_mappings": 53076,
   "english_words": 46717,

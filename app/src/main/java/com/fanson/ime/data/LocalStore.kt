@@ -71,6 +71,9 @@ class LocalStore(file: File, private val now: () -> Long = System::currentTimeMi
             buildList { while (cursor.moveToNext()) add(Candidate(cursor.getString(0), cursor.getString(1), custom = true)) }
         }
     }
+    @Synchronized fun hasPhrase(item: Candidate): Boolean =
+        db.rawQuery("SELECT 1 FROM phrases WHERE code=? AND text=?", arrayOf(item.code, item.text)).use { it.moveToFirst() }
+
     @Synchronized fun addPhrase(code: String, text: String) {
         require(code.matches(Regex("[a-y]{1,4}")) && text.isNotBlank() && text.length <= 200)
         db.execSQL("INSERT OR REPLACE INTO phrases VALUES(?,?)", arrayOf(code, text))

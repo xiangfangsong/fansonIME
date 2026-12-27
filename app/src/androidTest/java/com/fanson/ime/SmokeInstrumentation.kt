@@ -264,6 +264,7 @@ class SmokeInstrumentation : Instrumentation() {
             }
             passed += "application_about_version_matches_installed_package"
             checkHapticSettings(activity)
+            if (focusName == null || focusName == "pinyin") checkPhraseDialog()
             runOnMainSync {
                 val ui = Ui(targetContext, Palette.of(targetContext, "light"))
                 var selected: Candidate? = null
@@ -1568,6 +1569,14 @@ class SmokeInstrumentation : Instrumentation() {
         await { findText("注音：ㄇㄚˉ") != null }
         check(editor.text.toString() == "1 ")
         screenshot("60-zhuyin-first-tone-0.8.1")
+        runOnMainSync {
+            check(windows().filterIsInstance<Button>().first { visible(it) && (it.tag as? Candidate)?.text == "媽" }.performLongClick())
+        }
+        await { findText("五笔编码") != null }
+        runOnMainSync { check(editor.hasWindowFocus()) }
+        click("关闭")
+        check(editor.text.toString() == "1 ")
+        passed += "reverse_code_preserves_zhuyin"
         select("媽")
         await { editor.text.toString() == "1 媽" }
         type("ㄇㄚˊˇ")
@@ -1595,6 +1604,7 @@ class SmokeInstrumentation : Instrumentation() {
         click("表情")
         await { findButton("注音搜索 emoji") != null }
         click("注音搜索 emoji")
+        await { findButton("ㄇ") != null && findButton("ㄚ") != null }
         type("ㄇㄚ")
         click("空格")
         select("妈")
@@ -1615,6 +1625,43 @@ class SmokeInstrumentation : Instrumentation() {
         numberRow(true)
         runOnMainSync { editor.setText("") }
         passed += "zhuyin_unmatched_session_isolation_and_restore"
+    }
+
+    private fun checkPhraseDialog() {
+        click("添加短语")
+        lateinit var input: EditText
+        lateinit var code: EditText
+        runOnMainSync {
+            val fields = windows().filterIsInstance<EditText>()
+            input = fields.first { it.hint?.startsWith("要输入的短语") == true }
+            code = fields.first { it.hint?.startsWith("五笔编码") == true }
+            input.setText("你好")
+        }
+        await { findText("wqvb") === code && findButton("保存")?.isEnabled == true }
+        runOnMainSync { code.setText("abc"); input.setText("你好！") }
+        await { findButton("保存")?.isEnabled == true }
+        check(code.text.toString() == "abc")
+        click("重新取码")
+        await { findText("第3个字缺码或有歧义，请手填编码") != null }
+        check(code.text.isEmpty() && findButton("保存")?.isEnabled == false)
+        runOnMainSync { input.setText("你好") }
+        await { findText("wqvb") === code }
+        LocalStore(targetContext).use { personal ->
+            val sample = "090手填校验"
+            personal.removePhrase("tmwy", sample)
+            try {
+                runOnMainSync { input.setText(sample); code.setText("tmwy") }
+                await { findButton("保存")?.isEnabled == true }
+                runOnMainSync { check(windows().filterIsInstance<TextView>().any {
+                    visible(it) && it.text.contains("重码")
+                }) }
+                click("保存")
+                await { findButton("重新取码") == null }
+                check(personal.phrases("tmwy").any { it.text == sample })
+            } finally { personal.removePhrase("tmwy", sample) }
+        }
+        passed += "phrase_manual_save_conflict_recheck"
+        passed += "phrase_suggestion_manual_override_missing_code_and_retry"
     }
 
     private fun checkPinyinUi(editor: EditText, refresh: () -> Unit) {
@@ -1658,9 +1705,60 @@ class SmokeInstrumentation : Instrumentation() {
         chooseLanguage(InputLanguage.PINYIN); clear()
         type("weixin"); await { findText("拼音：weixin") != null && findButton("微信") != null }
         check(editor.text.isEmpty()); screenshot("57-pinyin-modern-word-0.5.0")
+        longPress("微信")
+        await {
+            var found = false
+            runOnMainSync { found = windows().filterIsInstance<TextView>().any { visible(it) && it.text.contains("tmwy") } }
+            found
+        }
+        click("关闭")
+        check(editor.text.isEmpty() && findText("拼音：weixin") != null)
+        passed += "reverse_code_real_long_press_preserves_pinyin"
         click("微信"); type("zhifubao"); await { findText("拼音：zhifubao") != null }
         click("空格"); await { editor.text.toString() == "微信支付宝" }
         passed += "pinyin_permanent_language_full_word_selection_and_space_ui"
+        fun chooseSample(sample: String) = runOnMainSync {
+            val list = windows().filterIsInstance<android.widget.ListView>().first { it.contentDescription == "常用短语列表" }
+            val position = (0 until list.count).first { (list.getItemAtPosition(it) as Candidate).text == sample }
+            list.performItemClick(list.getChildAt(position - list.firstVisiblePosition), position, position.toLong())
+        }
+        LocalStore(targetContext).use { personal ->
+            val sample = "090合成短语"
+            personal.addPhrase("a", sample)
+            try {
+                click("符号"); await { findButton("短语") != null }
+                reveal("短语"); click("短语")
+                await { findText(sample) != null }
+                chooseSample(sample)
+                await { editor.text.toString() == "微信支付宝$sample" && findButton("␣ 全拼26键") != null }
+                runOnMainSync { editor.setText("微信支付宝"); editor.setSelection(editor.length()) }
+            } finally { personal.removePhrase("a", sample) }
+        }
+        passed += "symbol_phrase_insert_literal_and_return"
+        LocalStore(targetContext).use { personal ->
+            val sample = "090过期条目"
+            personal.put("symbol_auto_return", "false")
+            personal.addPhrase("a", sample)
+            try {
+                refresh()
+                click("符号"); await { findButton("短语") != null }
+                reveal("短语"); click("短语")
+                await { findText(sample) != null }
+                chooseSample(sample)
+                await { editor.text.toString() == "微信支付宝$sample" && findText(sample) != null }
+                personal.removePhrase("a", sample)
+                chooseSample(sample)
+                reveal("制表"); click("制表")
+                await { findButton("┼") != null }
+                check(editor.text.toString() == "微信支付宝$sample")
+                runOnMainSync { editor.setText("微信支付宝"); editor.setSelection(editor.length()) }
+            } finally {
+                personal.removePhrase("a", sample)
+                personal.put("symbol_auto_return", "true")
+                refresh()
+            }
+        }
+        passed += "symbol_phrase_keep_panel_reject_deleted_restore_grid"
         type("zzzz"); await { findText("拼音：zzzz") != null }
         click("空格"); click("，"); await { findText("拼音：zzzz") != null }
         check(editor.text.toString() == "微信支付宝")
@@ -1685,7 +1783,10 @@ class SmokeInstrumentation : Instrumentation() {
         longPress("Z / 查读音"); await { temporary() && findText("编码：a") == null }
         check(editor.text.isEmpty() && findButton("␣ 五笔86") != null)
         screenshot("58-wubi-temporary-pinyin-0.5.0")
-        type("nihao"); await { findButton("你好") != null }; click("你好")
+        type("nihao"); await { findButton("你好") != null }
+        longPress("你好"); click("关闭")
+        check(temporary() && editor.text.isEmpty())
+        click("你好")
         await { editor.text.toString() == "你好" && temporary() }
         type("zhifubao"); await { findButton("支付宝") != null }; click("支付宝")
         await { editor.text.toString() == "你好支付宝" && temporary() }
@@ -1706,6 +1807,7 @@ class SmokeInstrumentation : Instrumentation() {
         passed += "temporary_pinyin_literal_z_hide_and_language_change_reset_without_persisting_mode_ui"
         clear(); longPress("Z / 查读音"); await { temporary() }
         click("表情"); await { findButton("拼音搜索 emoji") != null }; click("拼音搜索 emoji")
+        await { findButton("关键词：输入中文") != null && temporary() }
         type("weixiao"); await { findButton("微笑") != null }; click("微笑")
         await { findButton("关键词：微笑") != null }
         check(editor.text.isEmpty())

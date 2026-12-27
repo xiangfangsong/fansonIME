@@ -231,21 +231,7 @@ class MainActivity : Activity() {
         page.addView(label); page.addView(slider)
         page.addView(ui.text("开启轻震动后可调整；松手体验效果，0% 不振动。不同手机的振感可能不同。", 13f, ui.palette.muted))
     }
-    private fun addPhrase() {
-        val content = ui.column().apply { setPadding(dp(20), dp(8), dp(20), dp(8)) }
-        val code = EditText(this).apply { hint = "五笔编码（a-y，1～4 码）"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; isSaveEnabled = false }
-        val text = EditText(this).apply { hint = "要输入的短语（最多 200 字符）"; isSaveEnabled = false }
-        content.addView(code); content.addView(text)
-        val dialog = AlertDialog.Builder(this).setTitle("添加常用短语").setView(content).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val typedCode = code.text.toString().lowercase().trim()
-            val phrase = text.text.toString().trim()
-            if (!typedCode.matches(Regex("[a-y]{1,4}"))) code.error = "请输入 1～4 个 a-y 字母"
-            else if (phrase.isEmpty() || phrase.length > 200) text.error = "请输入 1～200 字符的短语"
-            else { store.addPhrase(typedCode, phrase); toast("短语已保存"); dialog.dismiss() }
-        } }
-        dialog.show()
-    }
+    private fun addPhrase() = PhraseDialog(this, ui, store).show()
     private fun managePhrases() {
         val phrases = store.phrases()
         if (phrases.isEmpty()) { toast("还没有手动短语"); return }

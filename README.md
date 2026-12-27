@@ -1,6 +1,8 @@
 # 放松输入法 · FansonIME
 
-当前开发版 **0.8.1 / 32** 新增离线注音。长按地球，在「全拼26键」下方选「ㄓㄨˋㄧㄣ」。可省略部分或全部声调，有编码时空格标一声，点候选上屏。默认繁体。五笔、全拼和注音共用一份[中文词库](docs/technical/ZHUYIN.md)。见[验证记录](docs/validation/VALIDATION-0.8.1.md)。
+当前开发版 **0.9.0 / 33** 新增五笔编码反查、添加短语自动取码和「符号 → 短语」列表。详见[设计与实施](docs/technical/proposals/2026-12-27-wubi-0.9.0.md)和[验证记录](docs/validation/VALIDATION-0.9.0.md)。
+
+此前 **0.8.1 / 32** 新增离线注音。长按地球，在「全拼26键」下方选「ㄓㄨˋㄧㄣ」。可省略部分或全部声调，有编码时空格标一声，点候选上屏。默认繁体。五笔、全拼和注音共用一份[中文词库](docs/technical/ZHUYIN.md)。见[验证记录](docs/validation/VALIDATION-0.8.1.md)。
 
 此前 **0.8.0 / 31** 支持普通话离线整句听写。主键盘长按空格后上滑松手，看到“正在听写普通话”再说话。点停止、核对整句后确认上屏。首次授权后请再次上滑。见 [语音维护](docs/technical/VOICE.md) 和 [验证记录](docs/validation/VALIDATION-0.8.0.md)。
 

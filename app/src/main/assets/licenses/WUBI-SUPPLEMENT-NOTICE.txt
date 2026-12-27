@@ -25,3 +25,5 @@ Rime 五笔86词表和派生编码继续遵循 LGPL-3.0，见 RIME-AUTHORS.txt�
 万象单字和词组保留带调读音，按五笔词面补录整词读音，转换为注音符号及声调位置，遵循 CC BY 4.0，见 PINYIN-NOTICE.txt 及 PINYIN-CC-BY-4.0.txt。
 THUOCL、pinyin-data 和 phrase-pinyin-data 补充词汇及读音，保留 MIT 声明，见 THUOCL-MIT.txt、pinyin-data-MIT.txt、phrase-pinyin-data-MIT.txt。
 两岸用语清单为项目原创。对应源码、原始数据和重建脚本见 https://gitee.com/xiangfangsong/fanson-ime 的 third_party/ 及 tools/prepare_pinyin_data.py、tools/chinese_index.py、tools/wubi_builder.py、tools/chinese_regional.txt。
+
+2026-12-27 FansonIME 从上述五笔数据生成 wubi_reverse.db，按文字汇总编码与组词依据。来源、署名和许可同上。

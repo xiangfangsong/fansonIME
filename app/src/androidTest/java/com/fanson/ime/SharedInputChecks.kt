@@ -263,6 +263,10 @@ object SharedInputChecks {
             settle()
             check(main { code().isEmpty() && editor.text.isEmpty() })
             pass("wubi_private_no_startup_buffer")
+            tap("符号")
+            await { buttons().any { it.contentDescription == "短语" && !it.isEnabled } }
+            tap("返回键盘")
+            pass("private_field_disables_phrase_list")
 
             setup(InputLanguage.WUBI)
             holdWorker()

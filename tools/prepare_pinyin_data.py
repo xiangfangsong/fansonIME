@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import chinese_index
+import prepare_wubi_reverse
 import unicodedata
 from collections import defaultdict
 from pathlib import Path
@@ -167,6 +168,7 @@ def build(wubi, info, lock):
     info['chinese'] = shared
     info['wubi_entries'] = len(wubi)
     info['assets']['chinese.db'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    prepare_wubi_reverse.build(info)
     for repo in ['amzxyz/rime-wanxiang-data', 'thunlp/THUOCL']:
         info['revisions'][repo] = lock['revisions'][repo]
     info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')

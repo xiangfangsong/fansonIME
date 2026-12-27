@@ -13,6 +13,13 @@ info = json.loads((ASSETS / "data_info.json").read_text(encoding="utf-8"))
 for name, expected in info["assets"].items():
     assert hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() == expected, name
 handwriting_glyphs = check_handwriting_assets(info)
+with sqlite3.connect(f"file:{(ASSETS / 'wubi_reverse.db').as_posix()}?mode=ro", uri=True) as reverse:
+    reverse.execute("ATTACH DATABASE ? AS original", (f"file:{(ASSETS / 'chinese.db').as_posix()}?mode=ro",))
+    assert not reverse.execute("""SELECT 1 FROM original.entries e LEFT JOIN reverse r ON r.text=e.text
+        WHERE r.text IS NULL OR instr(' '||r.codes||' ', ' '||e.code||' ')=0 LIMIT 1""").fetchone()
+    assert reverse.execute("SELECT codes,stem FROM reverse WHERE text='你'").fetchone() == ('wq wqi wqiy', 'wqiy')
+    assert reverse.execute("SELECT stem FROM reverse WHERE text='好'").fetchone() == ('vbg',)
+    assert reverse.execute("SELECT codes FROM reverse WHERE text='微信'").fetchone()[0].split().count('tmwy') == 1
 db = sqlite3.connect(f"file:{(ASSETS / 'chinese.db').as_posix()}?mode=ro", uri=True)
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("SELECT count(*) FROM entries").fetchone()[0] == info["wubi_entries"]

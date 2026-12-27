@@ -19,6 +19,7 @@ class CandidateStrip(
     private val collapse: () -> Unit,
     private val overflowChanged: (Boolean) -> Unit
 ) : ViewGroup(ui.context) {
+    private var lookup: ((View, Candidate) -> Unit)? = null
     private val buttons = mutableListOf<Button>()
     private val normalPool = mutableListOf<Button>()
     private var candidates: List<Candidate> = emptyList()
@@ -51,7 +52,8 @@ class CandidateStrip(
     init { contentDescription = "候选栏"; clipChildren = true; clipToPadding = true }
 
     fun submit(candidates: List<Candidate>, expanded: Boolean, emptyHint: String, composition: String = "",
-               readings: Boolean = false, fitReadings: Boolean = false) {
+               readings: Boolean = false, fitReadings: Boolean = false, lookup: ((View, Candidate) -> Unit)? = null) {
+        this.lookup = lookup
         revision++
         reportedOverflow = null
         if (candidates.isNotEmpty() && this.candidates === candidates && this.readings == readings &&
@@ -159,6 +161,7 @@ class CandidateStrip(
                     addViewInLayout(cell, beforeArrow, cell.layoutParams, true)
                 }
             }
+            button.enableCodeLookup(lookup)
             if (button.tag !== candidates[index]) button.bindCandidate(ui, candidates[index], readings)
         }
         arrow?.takeIf { it.parent == null }?.let { addViewInLayout(it, -1, it.layoutParams, true) }
