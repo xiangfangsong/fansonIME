@@ -16,6 +16,9 @@ android {
     }
     buildTypes {
         release {
+            ndk {
+                abiFilters += setOf("arm64-v8a", "armeabi-v7a")
+            }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -28,6 +31,13 @@ android {
     buildFeatures { buildConfig = true }
     lint { abortOnError = true; warningsAsErrors = false }
     testOptions { unitTests.isReturnDefaultValues = false }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // Compress native libraries in the standalone APK. Keep Debug unchanged for emulators.
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
 }
 
 dependencies {

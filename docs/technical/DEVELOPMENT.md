@@ -32,7 +32,9 @@
 
 ## 构建环境与命令
 
-当前仓库配置：AGP 8.7.3、Kotlin 2.0.0、Gradle wrapper 8.9、Java/Kotlin 目标 17；`compileSdk/targetSdk=35`、`minSdk=31`。生产代码仅依赖 Android 平台，JVM 测试依赖 JUnit 4.13.2。release 开启压缩，规则入口为 `app/proguard-rules.pro`；Debug 验证不等于已验证 release。
+当前仓库配置：AGP 8.7.3、Kotlin 2.0.0、Gradle wrapper 8.9、Java/Kotlin 目标 17；`compileSdk/targetSdk=35`、`minSdk=31`。离线听写使用 Vosk 和 JNA，JVM 测试依赖 JUnit 4.13.2。Release 开启代码压缩，规则入口为 `app/proguard-rules.pro`。
+
+0.8.1 起，发行用独立 Release APK 仅打包 `arm64-v8a` 和 `armeabi-v7a`，原生库用 `useLegacyPackaging` 压缩并在安装时解压。下载体积减少，安装时需要解压空间。Debug 保留 x86_64 等架构供模拟器使用。Android Studio 同步 Gradle 后选择 Generate Signed Bundle / APK → APK → app → release，使用原正式证书。发布前重新核对新签名包的大小、架构、权限及证书，勿沿用旧包或未签名产物。见[打包验证](../validation/VALIDATION-0.8.1.md#release-arm-apk)。
 
 Gradle 根工程名为 `FansonIME`，工作目录可继续为原小写路径；应用 ID 仍为 `com.fanson.ime`。新归档 APK 使用 `dist/FansonIME-<版本>-debug.apk`，旧归档与 AVD ID 保留历史名称，详见 [命名约定](NAMING.md)。
 

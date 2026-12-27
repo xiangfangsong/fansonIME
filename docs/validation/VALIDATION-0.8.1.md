@@ -106,3 +106,12 @@ SELECT text,code FROM (
 - `adb -s <真机> install -r dist/FansonIME-0.8.1-release.apk` 返回 Success。通过 dumpsys package、settings get secure default_input_method、pm path 与 sha256sum 核对更新于 15:37:54，已安装 APK 与正式归档哈希一致。应用 UID、首次安装时间及默认输入法保持。未卸载或清数据，未读取个人库，未在手机运行自动化测试。
 
 用户随后在真机试用，反馈“这版打字明显快多了”，确认本轮性能调整可提交。未提供真机定速数据，尚不能确认持续 100 字/分钟或所有首键遗漏场景均已解决。
+
+<a id="release-arm-apk"></a>
+## 2026-12-27 Release 双 ARM 架构与原生库压缩
+
+在 `44974b6` 基础上调整打包。JDK 17 运行 `.\gradlew.bat :app:assembleRelease :app:assembleDebug --offline --console=plain` 通过。未签名 `app/build/outputs/apk/release/app-release-unsigned.apk` 为 94,991,364 字节（90.59 MiB），SHA-256 为 `9ed3c234a1a6dc13336e8dd4c7028ffdc97e5388cd257231b8ab162398107721`。
+
+- Build Tools 36.0.0 的 `aapt dump badging`、`aapt dump xmltree` 和 `zipalign -c 4` 核对两包。Release 只有 arm64-v8a、armeabi-v7a，extractNativeLibs 开启。Debug 保留 x86_64 且关闭解压。两包仅有振动和录音权限。
+- 用 Python zipfile 检查两包 CRC，Release 中 4 个 ARM 原生库均为 DEFLATE，解压内容与本地原通用包一致，53 个 assets 文件也逐一相同。
+- 核对本地 IDE 工程关联和 app 运行配置仍指向 FansonIME.app。未执行 Android Studio 同步或签名打包，未安装新包或测试 ARM 设备听写。此前真机安装记录针对压缩调整前的包。
