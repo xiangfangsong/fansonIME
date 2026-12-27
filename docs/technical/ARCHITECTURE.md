@@ -59,13 +59,13 @@ flowchart TD
 
 1. `WubiRepository` 准备并打开五笔库。
 2. 解析 `traditional.tsv` 创建 `TraditionalConverter`。
-3. 准备 `PronunciationRepository`，创建 `WubiEngine`。
+3. 准备 `PronunciationRepository`。
 4. 额外尝试取得进程共享 WubiFrequencyStore，加载至多两万条个人词频并注入五笔引擎；此步骤失败单独回退固定排序，不阻止普通五笔输入。
-5. 准备只读 `PinyinRepository` 和 `PinyinEngine`，复用简繁转换；随后读取 `english.txt` 创建英文词表与引擎。
+5. 准备只读 `PinyinRepository` 和 `PinyinEngine`，复用简繁转换；构建注音引擎和简体转换表后读取 `english.txt` 创建英文词表与引擎。
 6. 读取 `emoji.json` 创建 `EmojiRepository`。
-7. 切回主线程，未销毁时设 `ready=true` 并重绘。
+7. 切回主线程，未销毁时安装英文引擎，`completeStartup()` 设 `ready=true`，更新地球、韩汉键及计算候选状态，保留当前按键实例。
 
-主要离线资源加载共用一段 `try/catch`；个人词频加载有独立异常回退。其他任一步失败会设 `loadFailed=true`；`enqueue()` 提示离线数据加载失败并拒绝输入任务，没有自动重试或单资源降级。加载中显示准备提示，地球不可用。`LocalStore` 创建与初次剪贴板捕获在上述 `try/catch` 外，不能把它们也描述成受同一失败兜底保护。
+主要离线资源加载共用一段 `try/catch`；个人词频加载有独立异常回退。其他任一步失败会设 `loadFailed=true`；`enqueue()` 提示离线数据加载失败并拒绝输入任务，没有自动重试或单资源降级。加载中地球不可用。普通非隐私五笔的字母和空格可在同一可见目标短暂等待，详见[输入链路](INPUT_PIPELINE.md)。其余普通操作提示未就绪。`LocalStore` 创建与初次剪贴板捕获在上述 `try/catch` 外，不能把它们也描述成受同一失败兜底保护。
 
 `onCreateInputView()` 创建根 View。资源可能晚于 View 就绪，`render()` 会检查根节点与 `Ui` 是否初始化。
 
@@ -91,7 +91,7 @@ flowchart TD
 | 回调或动作 | 当前处理 |
 | --- | --- |
 | `onStartInput()` | `invalidateSession()`；计算 `privateField/password`；通过 `LanguagePreferences` 读取上次主动语言（缺失用默认语言）并应用字段临时覆盖；数字类进入数字页；重置大小写并读取设置 |
-| `onStartInputView()` | 清理过期的本地剪贴板历史与系统当前剪贴板，重新读取设置并重绘 |
+| `onStartInputView()` | 清理过期的本地剪贴板历史与系统当前剪贴板，重新读取设置并重绘。两处 readSettings 各用一次白名单查询读取 15 项，保持设置返回时更新 |
 | `invalidateSession()` | 递增 `session`；关闭弹层；释放剪贴板预览；取消连删；清空候选、编码、读音及 emoji 搜索/分页状态；同步重置英文和韩语，排队重置五笔 |
 | `onFinishInputView()` | 结束宿主 composing；失效会话；恢复主键盘并重绘 |
 | `onFinishInput()` | 失效会话；清除隐私/密码标志 |

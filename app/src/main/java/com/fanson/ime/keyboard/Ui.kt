@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.SpannableString
 import android.text.Spanned
@@ -40,16 +41,18 @@ class Ui(val context: Context, val palette: Palette) {
         text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
         setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
     }
+    fun buttonBackground(accent: Boolean) = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), round(if (accent) palette.stroke else palette.background, 9))
+        addState(intArrayOf(), round(if (accent) palette.accent else palette.key, 9, !accent))
+    }
+
     fun button(label: String, accent: Boolean = false, action: () -> Unit): Button = styleButton(Button(context), label, accent, action)
     private fun styleButton(button: Button, label: String, accent: Boolean, action: () -> Unit): Button = button.apply {
         text = label; textSize = 16f; isAllCaps = false; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
         setPadding(context.dp(3), 0, context.dp(3), 0)
         gravity = Gravity.CENTER
         setTextColor(if (accent) palette.accentInk else palette.ink)
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), round(if (accent) palette.stroke else palette.background, 9))
-            addState(intArrayOf(), round(if (accent) palette.accent else palette.key, 9, !accent))
-        }
+        background = buttonBackground(accent)
         setOnClickListener { action() }
         contentDescription = label
     }
@@ -80,6 +83,18 @@ class Ui(val context: Context, val palette: Palette) {
             tooltipText = description
         }
     fun title(value: String, size: Float = 24f): TextView = text(value, size).apply { setTypeface(typeface, Typeface.BOLD) }
+    // Keep native dispatch, long press and accessibility. Move the gap inside the letter hit box.
+    fun letterBackground(drawable: android.graphics.drawable.Drawable) =
+        InsetDrawable(drawable, context.dp(2), 0, context.dp(2), 0)
+
+    fun addWubiLetter(row: LinearLayout, key: Button, height: Int) {
+        key.background = letterBackground(key.background)
+        val gap = context.dp(2)
+        row.addView(key, LinearLayout.LayoutParams(0, context.dp(height), 1f).apply {
+            setMargins(0, gap, 0, gap)
+        })
+    }
+
     fun addWeighted(row: LinearLayout, view: View, weight: Float = 1f, height: Int = 48) {
         row.addView(view, LinearLayout.LayoutParams(0, context.dp(height), weight).apply { setMargins(context.dp(2), context.dp(2), context.dp(2), context.dp(2)) })
     }

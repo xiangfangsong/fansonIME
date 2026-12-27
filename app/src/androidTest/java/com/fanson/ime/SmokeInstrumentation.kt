@@ -62,7 +62,7 @@ class SmokeInstrumentation : Instrumentation() {
         focusName = arguments?.getString("focus")
         handwritingOnly = arguments?.getString("focus") == "handwriting"
         includeHandwriting = handwritingOnly || arguments?.getString("focus") == null
-        sharedInputOnly = arguments?.getString("focus") == "shared_input"
+        sharedInputOnly = focusName in setOf("shared_input", "wubi_speed")
         includeSharedInput = sharedInputOnly || arguments?.getString("focus") == null
         lexiconHanjaOnly = arguments?.getString("focus") == "lexicon_hanja"
         includeLexiconHanja = lexiconHanjaOnly || arguments?.getString("focus") == null
@@ -102,7 +102,7 @@ class SmokeInstrumentation : Instrumentation() {
                 }
             }
             if (includeSharedInput) {
-                passed += SharedInputChecks.run(this)
+                passed += SharedInputChecks.run(this, speedOnly = focusName == "wubi_speed")
                 if (sharedInputOnly) {
                     finish(Activity.RESULT_OK, Bundle().apply { putString("passed", passed.joinToString(",")); putInt("count", passed.size) })
                     return

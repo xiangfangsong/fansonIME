@@ -41,19 +41,25 @@ sequenceDiagram
     S->>E: inputTask 校验会话后执行引擎操作
     E->>E: 更新状态，复制 code/candidates/readings
     E->>S: publishInput 再次校验 session
-    S->>IC: beginBatchEdit
+    opt 有正文提交或 composing
+        S->>IC: beginBatchEdit
+    end
     Note over S,IC: 普通输入提交宿主；搜索提交到 emojiQuery
     S->>IC: commits 按顺序提交，应用 composing
     S->>S: 更新显示快照
-    S->>IC: endBatchEdit
-    S->>S: 刷新候选和提示；code 为空才执行 after
+    opt 已开始批编辑
+        S->>IC: endBatchEdit
+    end
+    S->>S: 刷新候选和提示；清码且提交成功才执行 after
 ```
 
-`enqueue()` 是普通操作入口；`deleteKey()` 与 `enter()` 有各自的结果应用分支，修改统一提交逻辑时必须一起检查。五笔、全拼使用 worker；英文、韩语的 `inputTask()` 和 `publishInput()` 都同步执行。三处均捕获 activeLanguage，临时拼音不误用五笔词频或宿主 composing。`commitText()` 自身也使用批编辑，可能嵌套于 `editorBatch()`。
+`enqueue()` 是普通操作入口；`deleteKey()` 与 `enter()` 有各自的结果应用分支，修改统一提交逻辑时必须一起检查。五笔、全拼、注音使用 worker；英文、韩语的 `inputTask()` 和 `publishInput()` 都同步执行。三处均捕获 activeLanguage，临时拼音不误用五笔词频或宿主 composing。纯编码、内部搜索和只删除中文编码跳过宿主批次。enqueue/enter 同一结果的正文提交共用外层连接和批次，独立提交保留自己的批次。退格替换选区仍可能嵌套。
 
-`resolveThen(action)` 等价于 `enqueue({ it.resolve() }, action)`。服务用“操作后的 `code` 是否为空”判断是否继续打开面板、切语言、打开设置或光标控制；不是只看是否产生提交结果。
+0.8.1 性能调整中，主线程 `StartupKeys` 只暂存可见普通五笔正文的字母和空格，最多 8 次，自第一键起小于 500 ms。ready 时复核连接、模式及可见性，再按序经 enqueue 执行。超时、溢出、加载失败、失效、隐藏或等待时执行不兼容的普通编辑会取消，退格/回车不延迟重放。密码、禁止学习、搜索和其他模式不暂存，已有会话隔离仍生效。
 
-0.3.3 另为 `enqueue()` 增加可选 `onCommitted` 通知：非搜索、存在 commits、全部 `commitText()` 返回 true 且 code 为空时调用。0.3.3 用于符号网格自动返回，0.4.2 同版本修订另外用于中文成对引号提交后的光标定位。原 after 的条件保持；提交循环仍逐项执行，不使用会短路后续提交的 `all()`。这只增加完成通知，不补足提交失败后的引擎回滚/重放。
+`resolveThen(action)` 等价于 `enqueue({ it.resolve() }, action)`。服务仅在清码且该结果的提交均获接受后继续。中文 resolve/Shift 等待结果期间，后来的普通输入、删除、回车和临时模式切换会提示忙，避免旧目标操作越过切换。普通选词不设置此限制。
+
+0.3.3 另为 `enqueue()` 增加可选 `onCommitted` 通知：非搜索、存在 commits、全部 `commitText()` 返回 true 且 code 为空时调用。0.3.3 用于符号网格自动返回，0.4.2 同版本修订另外用于中文成对引号提交后的光标定位。当前版本 applyCommits 遇到空连接、连接变化或拒绝即停止本结果后缀，不触发成功回调或紧随的韩语回车动作。已接受项不重试。尚无引擎回滚或跨结果暂停，不能识别返回 true 后没有落字的情形。
 
 0.3.2 的地球短按和长按菜单选择其他语言均复用 `chooseLanguage()`，只在 resolve 成功后的回调中保存当前语言和非英语回切目标；无匹配五笔不会更改这些偏好。`LanguagePreferences` 只计算目标及管理设置，不处理引擎或宿主编辑。五笔 Shift 保留原“提交编码再进入英文大写”的行为，同时记录五笔回切目标。
 

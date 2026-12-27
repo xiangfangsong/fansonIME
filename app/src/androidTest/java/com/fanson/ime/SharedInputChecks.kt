@@ -8,6 +8,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -29,7 +30,7 @@ import java.util.concurrent.TimeUnit
 
 /** Cross-language and resource-failure probes. All editors/data are synthetic. */
 object SharedInputChecks {
-    fun run(test: Instrumentation): List<String> {
+    fun run(test: Instrumentation, speedOnly: Boolean = false): List<String> {
         val passed = mutableListOf<String>()
         fun pass(name: String) {
             passed += name
@@ -120,6 +121,55 @@ object SharedInputChecks {
         }
         fun releaseWorker() { gate?.countDown(); gate = null }
         try {
+            if (speedOnly) {
+                // Pace to absolute deadlines. Avoid per-key view traversal or waiting for the IME to settle.
+                for (rate in listOf(5, 15)) {
+                    setup(InputLanguage.WUBI)
+                    val times = if (rate == 5) 150 else 100
+                    val actions = "tmwy mprd ".repeat(times)
+                    val expected = "微信崇拜".repeat(times)
+                    val points = main {
+                        actions.toSet().associateWith { key ->
+                            val view = if (key == ' ') button("空格") else buttons().first { it.tag == key.toString() }
+                            IntArray(2).also {
+                                view.getLocationOnScreen(it)
+                                it[0] += view.width / 2
+                                it[1] += view.height / 2
+                            }
+                        }
+                    }
+                    val start = SystemClock.uptimeMillis()
+                    var worstLag = 0L
+                    actions.forEachIndexed { index, key ->
+                        val due = start + 1000L * index / rate
+                        SystemClock.sleep((due - SystemClock.uptimeMillis()).coerceAtLeast(0))
+                        val down = SystemClock.uptimeMillis()
+                        worstLag = maxOf(worstLag, down - due)
+                        val point = points.getValue(key)
+                        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                            if (action == MotionEvent.ACTION_UP) SystemClock.sleep(18)
+                            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                                point[0].toFloat(), point[1].toFloat(), 0)
+                            try { test.sendPointerSync(event) } finally { event.recycle() }
+                        }
+                        if ((index + 1) % 150 == 0) {
+                            test.sendStatus(0, Bundle().apply { putInt("injected_actions", index + 1) })
+                        }
+                    }
+                    await { editor.text.length >= expected.length && code().isEmpty() }
+                    val elapsed = SystemClock.uptimeMillis() - start
+                    settle()
+                    check(main { editor.text.toString() == expected && code().isEmpty() })
+                    test.sendStatus(0, Bundle().apply {
+                        putLong("elapsed_ms", elapsed)
+                        putLong("max_injection_lag_ms", worstLag)
+                        putInt("verified_characters", expected.length)
+                    })
+                    check(elapsed <= 1000L * actions.length / rate + 1000L)
+                    pass("wubi_system_touch_${rate}_keys_per_second")
+                }
+                return passed
+            }
             // Fresh service, first ever conversion request queued behind a controlled
             // barrier: switch away before the real on-demand repository is opened.
             setup(InputLanguage.KOREAN)
@@ -151,6 +201,97 @@ object SharedInputChecks {
                 await { editor.text.toString() == "微信".repeat(30) && code().isEmpty() }
                 pass(if (mode == InputLanguage.WUBI) "wubi_thirty_queued_words_no_lost_intermediate_commits" else "pinyin_thirty_queued_words_no_lost_intermediate_commits")
             }
+
+            setup(InputLanguage.WUBI)
+            type("tmwy")
+            await { buttons().any { (it.tag as? Candidate)?.text == "微信" } }
+            holdWorker()
+            val next = main {
+                buttons().first { (it.tag as? Candidate)?.text == "微信" }.performClick()
+                buttons().first { it.tag == "t" }
+            }
+            val xy = IntArray(2)
+            main { next.getLocationOnScreen(xy); xy[0] += next.width / 2; xy[1] += next.height / 2 }
+            val down = SystemClock.uptimeMillis()
+            fun touch(action: Int) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, xy[0].toFloat(), xy[1].toFloat(), 0)
+                try { test.sendPointerSync(event) } finally { event.recycle() }
+            }
+            touch(MotionEvent.ACTION_DOWN)
+            try {
+                check(main { next.isPressed })
+                releaseWorker()
+                await { editor.text.length == 2 && code().isEmpty() }
+            } finally { touch(MotionEvent.ACTION_UP) }
+            settle()
+            check(main { code() == "t" && next.isAttachedToWindow }) { "Held next key interrupted by selection" }
+            pass("wubi_selection_preserves_next_touch")
+
+            // Simulate delayed resource delivery independently of file and emulator cache state.
+            fun delayReady() = service.javaClass.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(service, false)
+            fun deliverReady() = service.javaClass.getDeclaredMethod("completeStartup").apply { isAccessible = true }.invoke(service)
+            setup(InputLanguage.WUBI)
+            main {
+                delayReady()
+                val first = buttons().first { it.tag == "t" }
+                keysNow("tm")
+                check(code().isEmpty() && field("startupConnection") != null)
+                deliverReady()
+                check(first.isAttachedToWindow)
+                keysNow("wy")
+                button("空格").performClick()
+            }
+            await { editor.text.toString() == "微信" && code().isEmpty() }
+            pass("wubi_delayed_ready_preserves_first_keys_before_live_input")
+            main {
+                delayReady()
+                keysNow("tm")
+                service.onStartInput(service.currentInputEditorInfo!!, true)
+                check(field("startupConnection") == null)
+                deliverReady()
+            }
+            settle()
+            check(main { code().isEmpty() && editor.text.length == 2 })
+            pass("wubi_restart_discards_pending_startup_keys")
+            setup(InputLanguage.WUBI, options = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+            main {
+                delayReady()
+                keysNow("t")
+                check(field("startupConnection") == null)
+                deliverReady()
+            }
+            settle()
+            check(main { code().isEmpty() && editor.text.isEmpty() })
+            pass("wubi_private_no_startup_buffer")
+
+            setup(InputLanguage.WUBI)
+            holdWorker()
+            main {
+                button("符号").performClick()
+                keysNow("t")
+            }
+            releaseWorker()
+            await { field("panel") == "symbols" }
+            settle()
+            check(main { code().isEmpty() && editor.text.isEmpty() })
+            pass("wubi_no_old_key_during_panel_transition")
+
+            setup(InputLanguage.WUBI)
+            main {
+                val left = buttons().first { it.tag == "t" }
+                val right = buttons().first { it.tag == "y" }
+                check(left.right == right.left)
+                left.getLocationOnScreen(xy)
+                xy[0] += left.width - 1
+                xy[1] += left.height / 2
+            }
+            val edgeTime = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(edgeTime, SystemClock.uptimeMillis(), action, xy[0].toFloat(), xy[1].toFloat(), 0)
+                try { test.sendPointerSync(event) } finally { event.recycle() }
+            }
+            await { code() == "t" }
+            pass("wubi_horizontal_gap_belongs_to_one_letter")
 
             setup(InputLanguage.WUBI); val oldEditor = editor
             holdWorker(); main { repeat(10) { keysNow("tmwy"); button("空格").performClick() } }

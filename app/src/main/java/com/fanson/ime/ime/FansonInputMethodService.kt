@@ -12,6 +12,7 @@ import android.text.InputType
 import android.os.Vibrator
 import android.view.*
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.*
 import com.fanson.ime.R
 import com.fanson.ime.voice.MicrophoneActivity
@@ -72,7 +73,12 @@ class FansonInputMethodService : InputMethodService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val session = AtomicLong()
     private var destroyed = false
+    private var switchingTarget = false
     private var ready = false
+    private var koreanToggle: Button? = null
+    private val startup = StartupKeys()
+    private var startupConnection: InputConnection? = null
+    private val startupTimeout = Runnable { cancelStartup(notify = true) }
     private var loadFailed = false
     private var engine: WubiEngine? = null // worker-confined
     private var zhuyinEngine: ZhuyinEngine? = null
@@ -103,6 +109,7 @@ class FansonInputMethodService : InputMethodService() {
     private var candidateSnapshot: List<Candidate> = emptyList()
     private var currentCode = ""
     private var showingReadings = false
+    private var pronunciationStyle = -1
     private var pronunciationKey: Button? = null
     private var language = InputLanguage.WUBI
     private var temporaryPinyin = false
@@ -212,13 +219,61 @@ class FansonInputMethodService : InputMethodService() {
                 }
                 zhuyinEngine = ZhuyinEngine(pinyinRepository!!::zhuyin, converter, simplified)
                 val words = assets.open("english.txt").bufferedReader().use { it.readLines() }
-                englishEngine = EnglishEngine(EnglishLexicon(words))
+                val english = EnglishEngine(EnglishLexicon(words))
                 emoji = EmojiRepository(this)
-                main.post { if (!destroyed) { ready = true; render(); calculator.refresh() } }
+                main.post {
+                    if (!destroyed) {
+                        englishEngine = english
+                        completeStartup()
+                    }
+                }
             } catch (_: Exception) {
-                main.post { if (!destroyed) { loadFailed = true; render() } }
+                main.post {
+                    if (!destroyed) {
+                        loadFailed = true
+                        cancelStartup(notify = true)
+                    }
+                }
             }
         }
+    }
+
+    private fun cancelStartup(notify: Boolean = false) {
+        main.removeCallbacks(startupTimeout)
+        startupConnection = null
+        if (startup.clear() && notify) hint("准备中的输入已取消，请重新输入")
+    }
+
+    // Only ordinary Wubi keys can wait. No closures, editor actions, passwords or cross-session replay.
+    private fun deferStartup(key: Char): Boolean {
+        if (ready || loadFailed || destroyed || activeLanguage != InputLanguage.WUBI ||
+            privateField || panel != "keyboard" || !isInputViewShown) return false
+        val connection = currentInputConnection ?: return false
+        if (startupConnection == null) {
+            startupConnection = connection
+            main.postDelayed(startupTimeout, StartupKeys.TIMEOUT_MS)
+        }
+        if (startupConnection !== connection || !startup.offer(key, SystemClock.uptimeMillis())) {
+            cancelStartup(notify = true)
+        }
+        return true
+    }
+
+    private fun completeStartup() {
+        ready = true
+        globe?.isEnabled = true
+        koreanToggle?.isEnabled = !password || showNumberRow
+        calculator.refresh()
+        if (startupConnection == null) return
+        if (startupConnection !== currentInputConnection || !isInputViewShown || privateField ||
+            activeLanguage != InputLanguage.WUBI || panel != "keyboard" || startup.expired(SystemClock.uptimeMillis())) {
+            cancelStartup(notify = true)
+            return
+        }
+        val waiting = startup.take()
+        cancelStartup()
+        // Main-thread drain before another click can overtake. The normal worker still checks session twice.
+        for (key in waiting) enqueue({ if (key == ' ') it.space() else it.letter(key) })
     }
 
     override fun onCreateInputView(): View {
@@ -255,27 +310,32 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun readSettings() {
-        handwriting.setOutput(HandwritingOutput.fromPreference(store.get("handwriting_output", "ORIGINAL")))
-        keyHeight = (store.get("key_height", "48").toIntOrNull() ?: 48).coerceIn(40, 64)
-        haptics = store.get("haptic", "false").toBoolean()
-        val hapticStrength = HapticFeedback.strength(store.get("haptic_strength", HapticFeedback.DEFAULT_STRENGTH.toString()))
+        val settings = store.keyboardSettings()
+        handwriting.setOutput(HandwritingOutput.fromPreference(settings.getOrDefault("handwriting_output", "ORIGINAL")))
+        keyHeight = (settings.getOrDefault("key_height", "48").toIntOrNull() ?: 48).coerceIn(40, 64)
+        haptics = settings.getOrDefault("haptic", "false").toBoolean()
+        val hapticStrength = HapticFeedback.strength(settings.getOrDefault("haptic_strength", HapticFeedback.DEFAULT_STRENGTH.toString()))
         hapticEffect = if (haptics) HapticFeedback.effect(deviceVibrator, hapticStrength) else null
-        showRootHints = store.get("roots", "false").toBoolean()
-        zhuyinTraditional = store.get("zhuyin_traditional", "true").toBoolean()
-        showNumberRow = store.get("number_row", "true").toBoolean()
-        englishAutoCapitalize = store.get("english_auto_capitalize", "true").toBooleanStrictOrNull() ?: true
-        symbolAutoReturn = store.get("symbol_auto_return", "true").toBoolean()
-        calculationCandidates = store.get("calculation_candidates", "false") == "true"
-        wubiFrequencyEnabled = store.get("wubi_frequency", "true").toBooleanStrictOrNull() ?: true
+        showRootHints = settings.getOrDefault("roots", "false").toBoolean()
+        zhuyinTraditional = settings.getOrDefault("zhuyin_traditional", "true").toBoolean()
+        showNumberRow = settings.getOrDefault("number_row", "true").toBoolean()
+        englishAutoCapitalize = settings.getOrDefault("english_auto_capitalize", "true").toBooleanStrictOrNull() ?: true
+        symbolAutoReturn = settings.getOrDefault("symbol_auto_return", "true").toBoolean()
+        calculationCandidates = settings.getOrDefault("calculation_candidates", "false") == "true"
+        wubiFrequencyEnabled = settings.getOrDefault("wubi_frequency", "true").toBooleanStrictOrNull() ?: true
         rootCard?.dismiss(); rootCard = null
         languagePopup?.dismiss(); languagePopup = null
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) keyHeight = minOf(keyHeight, 40)
-        ui = Ui(this, Palette.of(this, store.get("theme", "system")))
-        val auto = store.get("auto_unique", "true").toBoolean()
-        val fifth = store.get("fifth_commit", "true").toBoolean()
-        val enterAction = WubiEnterAction.fromPreference(store.get("wubi_enter_action", "commit_code"))
+        ui = Ui(this, Palette.of(this, settings.getOrDefault("theme", "system")))
+        val auto = settings.getOrDefault("auto_unique", "true").toBoolean()
+        val fifth = settings.getOrDefault("fifth_commit", "true").toBoolean()
+        val enterAction = WubiEnterAction.fromPreference(settings.getOrDefault("wubi_enter_action", "commit_code"))
         wubiEnterAction = enterAction
-        worker.execute { engine?.let { it.autoCommitUnique = auto; it.commitOnFifth = fifth; it.enterAction = enterAction } }
+        val cacheAllowed = !privateField
+        worker.execute {
+            repository?.cachePrefixes = cacheAllowed
+            engine?.let { it.autoCommitUnique = auto; it.commitOnFifth = fifth; it.enterAction = enterAction }
+        }
     }
 
     private fun invalidateSession() {
@@ -285,6 +345,8 @@ class FansonInputMethodService : InputMethodService() {
         rootCard?.dismiss()
         languagePopup?.dismiss()
         session.incrementAndGet()
+        switchingTarget = false
+        cancelStartup()
         releaseClip()
         cancelRepeat()
         currentCode = ""; candidateSnapshot = emptyList(); expanded = false
@@ -313,6 +375,7 @@ class FansonInputMethodService : InputMethodService() {
     }
     override fun onWindowHidden() {
         if (voice.active) voice.cancel()
+        cancelStartup()
         super.onWindowHidden()
         calculator.reset()
         frequency?.saveOnHidden()
@@ -349,14 +412,23 @@ class FansonInputMethodService : InputMethodService() {
         if (mode.workerBacked) main.post(task) else task.run()
     }
 
+    private fun targetBusy(): Boolean {
+        if (!switchingTarget) return false
+        hint("正在切换，请稍后输入")
+        return true
+    }
+
     private fun enqueue(operation: (InputEngine) -> EngineResult, after: (() -> Unit)? = null, onCommitted: (() -> Unit)? = null) {
         if (destroyed) return
         hanja.cancel()
-        if (!ready) { hint(if (loadFailed) "离线数据加载失败，请重新打开输入法" else "正在准备离线码表"); return }
+        if (!ready) { cancelStartup(); hint(if (loadFailed) "离线数据加载失败，请重新打开输入法" else "正在准备离线码表"); return }
+        if (targetBusy()) return
         val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
         val mode = activeLanguage
+        // Only resolve/Shift use after. Ordinary candidate selection never fences the next key.
+        if (mode.workerBacked && after != null) switchingTarget = true
         val useTraditional = outputTraditional && !search
         val useSpelling = spelling && !password
         val permit = learningPermit(mode, search)
@@ -370,22 +442,17 @@ class FansonInputMethodService : InputMethodService() {
             val candidates = e.candidates.toList()
             val readings = (e as? WubiEngine)?.showingReadings == true
             publishInput(mode, token) {
-                var committed = result.commits.isNotEmpty() && !search
                 // A syllable boundary commits its prefix and composes the next
                 // syllable together. Intermediate cursor callbacks must not reset it.
-                editorBatch {
-                    result.commits.forEachIndexed { index, text ->
-                        if (search) emojiQuery += text
-                        else {
-                            val accepted = commitText(text)
-                            acceptLearning(result, index, accepted, permit)
-                            committed = accepted && committed
-                        }
-                    }
-                    result.composing?.let { setComposing(it) }
+                val accepted = editorBatch(!search && (result.commits.isNotEmpty() || result.composing != null)) { connection ->
+                    val ok = applyCommits(result, permit, search, token, connection)
+                    if (ok) result.composing?.let { setComposing(it) }
+                    if (session.get() != token) return@publishInput
                     currentCode = code; candidateSnapshot = candidates; expanded = false
                     showingReadings = readings
+                    ok
                 }
+                if (session.get() != token) return@publishInput
                 if (mode == InputLanguage.ENGLISH && code.isEmpty() && useSpelling && result.commits.isNotEmpty()) {
                     englishCase.boundary()
                     refreshEnglishCase()
@@ -393,8 +460,12 @@ class FansonInputMethodService : InputMethodService() {
                 renderCandidates()
                 result.hint?.let { hint(it) }
                 if (search && result.commits.isNotEmpty()) { emojiPage = 0; renderBody() }
-                if (code.isEmpty()) after?.invoke()
-                if (code.isEmpty() && committed) onCommitted?.invoke()
+                if (after != null) switchingTarget = false
+                if (!accepted) hint("提交未完成，请核对输入内容")
+                else if (code.isEmpty()) {
+                    after?.invoke()
+                    if (!search && result.commits.isNotEmpty()) onCommitted?.invoke()
+                }
                 calculator.endEdit(calculationEdit)
             }
         }
@@ -434,25 +505,48 @@ class FansonInputMethodService : InputMethodService() {
     private fun englishBoundary() {
         if (english) { englishCase.boundary(); refreshEnglishCase() }
     }
-    private fun editorBatch(action: () -> Unit) {
+    private fun applyCommits(
+        result: EngineResult, permit: FrequencyPermit, search: Boolean, token: Long,
+        connection: InputConnection?
+    ): Boolean {
+        for ((index, text) in result.commits.withIndex()) {
+            if (session.get() != token) return false
+            if (search) emojiQuery += text
+            else {
+                if (connection == null || connection !== currentInputConnection) return false
+                val accepted = commitInsideBatch(connection, text)
+                acceptLearning(result, index, accepted, permit)
+                if (!accepted) return false
+            }
+        }
+        return session.get() == token
+    }
+
+    private inline fun <T> editorBatch(required: Boolean, action: (InputConnection?) -> T): T {
+        if (!required) return action(null)
         val connection = currentInputConnection
         connection?.beginBatchEdit()
-        try { action() } finally { connection?.endBatchEdit() }
+        return try { action(connection) } finally { connection?.endBatchEdit() }
     }
     private fun commitText(text: String): Boolean {
         val connection = currentInputConnection ?: return false
         connection.beginBatchEdit()
-        return try {
-            connection.commitText(text, 1).also { accepted ->
-                if (accepted && english && !emojiSearching) englishPosition.commit(text.length)
-                if (accepted) calculator.committed(text)
+        return try { commitInsideBatch(connection, text) } finally { connection.endBatchEdit() }
+    }
+    private fun commitInsideBatch(connection: InputConnection, text: String): Boolean {
+        val token = session.get()
+        return connection.commitText(text, 1).also { accepted ->
+            if (accepted && session.get() == token) {
+                if (english && !emojiSearching) englishPosition.commit(text.length)
+                calculator.committed(text)
             }
-        } finally { connection.endBatchEdit() }
+        }
     }
     private fun letter(char: Char) {
         rootCard?.dismiss()
         languagePopup?.dismiss()
         vibrate()
+        if (deferStartup(char)) return
         val resetShift = korean && koreanShift
         val oldShift = englishCase.shift
         val typed = when { english && ready -> englishCase.letter(char); resetShift -> char.uppercaseChar(); else -> char }
@@ -479,13 +573,24 @@ class FansonInputMethodService : InputMethodService() {
             }
         }
     }
-    private fun space() { rootCard?.dismiss(); languagePopup?.dismiss(); vibrate(); enqueue({ it.space() }); if (english && (!spelling || password)) englishBoundary() }
+    private fun space() {
+        rootCard?.dismiss(); languagePopup?.dismiss(); vibrate()
+        if (deferStartup(' ')) return
+        enqueue({ it.space() })
+        if (english && (!spelling || password)) englishBoundary()
+    }
     private fun deleteKey() {
         hanja.cancel()
         rootCard?.dismiss()
         languagePopup?.dismiss()
         vibrate()
-        if (destroyed || !ready) return
+        if (destroyed) return
+        if (!ready) {
+            cancelStartup()
+            hint("输入法尚未就绪，请重新输入")
+            return
+        }
+        if (targetBusy()) return
         val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
@@ -497,7 +602,7 @@ class FansonInputMethodService : InputMethodService() {
             val code = e.code; val candidates = e.candidates.toList()
             val readings = (e as? WubiEngine)?.showingReadings == true
             publishInput(mode, token) {
-                editorBatch {
+                editorBatch(!search && (!removedCode || !mode.workerBacked)) {
                     if (!removedCode) {
                         if (search) { emojiQuery = dropLastCluster(emojiQuery); emojiPage = 0; renderBody() }
                         else deleteEditorCluster()
@@ -549,8 +654,14 @@ class FansonInputMethodService : InputMethodService() {
         hanja.cancel()
         rootCard?.dismiss()
         languagePopup?.dismiss()
-        if (destroyed || !ready) return
+        if (destroyed) return
+        if (!ready) {
+            cancelStartup()
+            hint("输入法尚未就绪，请重新输入")
+            return
+        }
         vibrate()
+        if (targetBusy()) return
         val calculationEdit = calculator.beginEdit()
         val token = session.get()
         val search = emojiSearching
@@ -564,16 +675,22 @@ class FansonInputMethodService : InputMethodService() {
             val candidates = e.candidates.toList()
             val readings = (e as? WubiEngine)?.showingReadings == true
             publishInput(mode, token) {
-                result.commits.forEachIndexed { index, text ->
-                    if (search) emojiQuery += text else acceptLearning(result, index, commitText(text), permit)
+                val accepted = editorBatch(!search && result.commits.isNotEmpty()) { connection ->
+                    val ok = applyCommits(result, permit, search, token, connection)
+                    if (session.get() != token) return@publishInput
+                    // endBatchEdit may report the final cursor synchronously. Do not expose the
+                    // previous Korean syllable to that callback after it has been committed.
+                    currentCode = code; candidateSnapshot = candidates
+                    showingReadings = readings
+                    ok
                 }
-                currentCode = code; candidateSnapshot = candidates
-                showingReadings = readings
+                if (session.get() != token) return@publishInput
                 val wasExpanded = expanded
                 expanded = false; renderCandidates()
                 result.hint?.let { hint(it) }
                 if (wasExpanded) renderBody()
                 if (search) { emojiPage = 0; renderBody() }
+                else if (!accepted) hint("提交未完成，请核对输入内容")
                 else if (mode == InputLanguage.KOREAN || !hadCode) {
                     val info = currentInputEditorInfo
                     val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -729,6 +846,9 @@ class FansonInputMethodService : InputMethodService() {
     private fun updatePronunciationKey() {
         pronunciationKey?.let { key ->
             val active = temporaryPinyin || showingReadings
+            val style = if (temporaryPinyin) 2 else if (active) 1 else 0
+            if (pronunciationStyle == style) return
+            pronunciationStyle = style
             key.stateDescription = when {
                 temporaryPinyin -> "临时拼音已开启，长按退出；点按输入 z"
                 showingReadings -> "读音已显示，再按恢复五笔提示；长按进入临时拼音"
@@ -736,7 +856,8 @@ class FansonInputMethodService : InputMethodService() {
             }
             key.isSelected = active
             // A dark logo on a light selection remains distinct in both themes.
-            key.background = if (temporaryPinyin) ui.round(0xFF91DAC2.toInt(), 9) else ui.button("", active) {}.background
+            val background = if (temporaryPinyin) ui.round(0xFF91DAC2.toInt(), 9) else ui.buttonBackground(active)
+            key.background = ui.letterBackground(background)
             key.foreground?.setTint(if (temporaryPinyin) 0xFF10372B.toInt() else if (active) ui.palette.accentInk else ui.palette.ink)
         }
     }
@@ -754,7 +875,7 @@ class FansonInputMethodService : InputMethodService() {
         enqueue({ e ->
             val index = e.candidates.indexOfFirst { it.text == candidate.text && it.code == candidate.code }
             if (index < 0) EngineResult(hint = "候选已更新，请重新选择") else e.select(index)
-        }, after = { if (body != null) renderBody() })
+        }) // renderCandidates retires expanded lists. Keep ordinary keys attached through UP.
     }
 
     private fun renderBody() {
@@ -796,7 +917,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun toggleTemporaryPinyin() {
-        if (destroyed || !ready || !wubiKeyboard) return
+        if (destroyed || !ready || !wubiKeyboard || targetBusy()) return
         vibrate()
         rootCard?.dismiss(); languagePopup?.dismiss()
         temporaryPinyin = !temporaryPinyin
@@ -866,6 +987,7 @@ class FansonInputMethodService : InputMethodService() {
 
     private fun renderKeyboard(container: LinearLayout) {
         pronunciationKey = null
+        pronunciationStyle = -1
         if (zhuyin) addZhuyinRows(ui, container, keyHeight, deleteButton(), ::letter, ::punct)
         else renderLetterRows(container)
         renderInputBottom(container)
@@ -923,7 +1045,8 @@ class FansonInputMethodService : InputMethodService() {
                     true
                 }
                 else if (!(english && char == 'l')) key.isLongClickable = false
-                ui.addWeighted(row, key, height = keyHeight)
+                if (wubiKeyboard) ui.addWubiLetter(row, key, keyHeight)
+                else ui.addWeighted(row, key, height = keyHeight)
             }
             if (index == 2) ui.addWeighted(row, deleteButton(), 1.25f, keyHeight)
             container.addView(row)
@@ -933,15 +1056,17 @@ class FansonInputMethodService : InputMethodService() {
     private fun renderInputBottom(container: LinearLayout) {
         val bottom = ui.row()
         ui.addWeighted(bottom, ui.button("123") { switchPanel("numbers") }, 1.1f, keyHeight)
+        koreanToggle = null
         val languageKey = if (korean) (if (showNumberRow) ui.cornerHintButton("한/漢", "\"") { text ->
             if (text == "\"") keyboardPunctuation(text) else hanja.toggle()
         } else ui.button("한/漢") { hanja.toggle() }).apply {
+            koreanToggle = this
             isEnabled = ready && (!password || showNumberRow)
             contentDescription = "한/漢"
         } else if (chinese) ui.cornerHintButton(if (outputTraditional && !emojiSearching) "繁" else "简", KeyboardShortcuts.QUOTE_PAIR) { text ->
             if (text == KeyboardShortcuts.QUOTE_PAIR) keyboardPunctuation(text)
             else if (emojiSearching) hint("表情搜索使用简体关键词")
-            else {
+            else if (!targetBusy()) {
                 if (zhuyin) {
                     zhuyinTraditional = !zhuyinTraditional
                     store.put("zhuyin_traditional", zhuyinTraditional.toString())
@@ -1100,6 +1225,7 @@ class FansonInputMethodService : InputMethodService() {
     }
 
     private fun insertEmoji(item: Emoji) {
+        if (targetBusy()) return
         // Search preedit belongs to the private panel; only the explicitly chosen
         // emoji is inserted into the host editor.
         val token = session.get()

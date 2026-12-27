@@ -107,6 +107,19 @@ object LexiconHanjaChecks {
             times.sort()
             test.sendStatus(0, Bundle().apply { putLong("wubi_lookup_p95_us", times[(times.size * .95).toInt()] / 1000) })
             pass("wubi_expanded_resource_bounded_lookup_measurement")
+            for (first in 'a'..'y') {
+                val code = first.toString()
+                repository.cachePrefixes = false
+                val expected = repository.lookup(code)
+                repository.cachePrefixes = true
+                check(repository.lookup(code) == expected && repository.lookup(code) == expected)
+            }
+            val extra = "合成缓存核对"
+            store.addPhrase("t", extra)
+            try { check(repository.lookup("t").first().text == extra) }
+            finally { store.removePhrase("t", extra) }
+            check(repository.lookup("t").none { it.text == extra })
+            pass("wubi_all_initial_prefixes_equivalent_and_phrases_live")
         }
         HanjaRepository(test.targetContext).use { repository ->
             for ((text, reading) in listOf("韓國" to "한국", "韩国" to "한국", "漢字" to "한자", "汉字" to "한자", "中国" to "중국", "银行" to "은행")) {

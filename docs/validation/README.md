@@ -1,6 +1,8 @@
 # 验证记录
 
-- [0.8.1 注音与共享中文词库](VALIDATION-0.8.1.md)，192 项 JVM、267 项模拟器回归通过。角标修正后复跑注音专项 42 项通过。真机待验收。
+- [0.8.1 注音与共享中文词库](VALIDATION-0.8.1.md)，192 项 JVM、267 项模拟器回归通过。角标修正后复跑注音专项 42 项通过。注音专项真机待验收。
+  - [2026-12-27 五笔输入性能首批实现与模拟器验证](VALIDATION-0.8.1.md#input-performance-implementation)，195 项 JVM、275 项全量模拟器和 2 项定速检查通过。[正式包已覆盖安装](VALIDATION-0.8.1.md#performance-release-install)，用户真机试用确认打字明显加快。
+  - [2026-12-27 输入性能方案只读分析](VALIDATION-0.8.1.md#input-performance-review)，仅桌面 SQLite 与文档检查。
 
 - [0.8.0 普通话整句听写](VALIDATION-0.8.0.md)，189 项 JVM 检查、8 组离线语音专项及 126 组输入回归通过。已同签名覆盖安装真机，用户确认听写验收通过。
 

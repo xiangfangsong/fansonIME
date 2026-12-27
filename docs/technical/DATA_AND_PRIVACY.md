@@ -23,26 +23,20 @@
 | 随 APK 分发的产物 | [`app/src/main/assets/`](../../app/src/main/assets) | SQLite、JSON、TSV、词表、字根字体及许可文件 |
 | 产物元数据 | [`data_info.json`](../../app/src/main/assets/data_info.json) | 产物哈希、数量及 revision；运行时用其中哈希准备 SQLite 副本 |
 | 用户数据 | `context.noBackupFilesDir/personal.db` | 可写 SQLite，保存设置、手动短语、五笔衰减词频、emoji 次数、剪贴板历史 |
-| 字典运行副本 | `noBackupFilesDir/wubi-<哈希前12位>.db`、`pronunciation-<哈希前12位>.db`、`pinyin-<哈希前12位>.db` | 只读打开，由 assets 复制而来，与个人数据分开 |
+| 字典运行副本 | `noBackupFilesDir/chinese-<哈希前16位>.db`、`pronunciation-<哈希前12位>.db` | 只读打开，由 assets 复制而来，与个人数据分开 |
 
-三个字典仓库都在目标文件不存在时：复制到固定临时文件 → 计算完整 SHA-256 → 与元数据比对 → rename 为带哈希文件名 → 只读打开。已有目标文件会直接打开，目前不重新计算其哈希；也没有自动清除旧哈希副本或损坏副本自愈。
+五笔、全拼和注音使用共享中文库。ChineseDatabase 在进程首次打开或文件、时间戳变化时复核副本，缺失或哈希不符则用唯一临时文件复制、校验并替换。读音库仍在副本不存在时复制到固定临时文件，核对完整 SHA-256，再改名。旧哈希副本未自动清理。
 
 这些校验用于资源一致性，不是密码学意义上的独立信任来源：assets 和元数据同包分发。不要通过手改哈希绕过数据错误。
 
 ## 五笔库与候选查询
 
-生成脚本创建的实际结构为：
+0.8.1 的 [chinese_index.py](../../tools/chinese_index.py) 将 entries 改为只读视图。
 
 ```sql
-CREATE TABLE entries(
-    code TEXT NOT NULL,
-    text TEXT NOT NULL,
-    weight INTEGER NOT NULL,
-    stem TEXT NOT NULL,
-    PRIMARY KEY(code,text)
-);
-CREATE INDEX entries_order ON entries(code,weight DESC,text);
-PRAGMA user_version=1;
+CREATE TABLE words(id INTEGER PRIMARY KEY,text TEXT NOT NULL);
+CREATE TABLE wubi(code TEXT,weight INTEGER,id INTEGER,stem TEXT,PRIMARY KEY(code,weight DESC,id)) WITHOUT ROWID;
+CREATE VIEW entries AS SELECT code,text,weight,stem FROM wubi JOIN words USING(id);
 ```
 
 `weight` 是 SQLite 64 位整数，已有值超过 32 位范围；不要改成 Int 保存词频。`stem` 保留上游取码字段，当前运行时候选查询不读取它，也没有把它接入自动生成短语编码的界面。
@@ -52,6 +46,8 @@ PRAGMA user_version=1;
 1. 当前编码的手动短语，按 `text` 排序，优先加入。
 2. 内置精确候选，按 `weight DESC,text` 查询，SQL 最多 200 行；按文字去重，保留先出现的条目。
 3. 编码不足 4 位且合并结果少于 40 项时，再查 `code > prefix AND code < prefix+'z'`。按 `length(code),weight DESC,text` 取至多 80 行，继续去重，补到总数 40 项就停止；这些候选 `exact=false`。
+
+性能调整后，worker 只缓存单码内置前缀 SQL 的原始结果，25 个槽位各至多 80 条。关闭仓库时释放。隐私字段不读写该缓存。手动短语、精确项、合并去重、词频和简繁仍实时处理，不缓存个人数据或最终排序，不新增持久化。
 
 因此“40”只是前缀补足目标，不是所有候选的统一上限；手动短语没有同样的数量限制，精确查询也可使总数超过 40。UI 展开页使用已查出的同一快照，并不继续从数据库加载下一页。短语目前只参与当前码的精确匹配，不参与前缀补全。
 

@@ -48,6 +48,13 @@ class LocalStore(file: File, private val now: () -> Long = System::currentTimeMi
     @Synchronized fun get(key: String, default: String): String = db.rawQuery(
         "SELECT value FROM preferences WHERE key=?", arrayOf(key)
     ).use { if (it.moveToFirst()) it.getString(0) else default }
+    @Synchronized fun keyboardSettings(): Map<String, String> = db.rawQuery(
+        """SELECT key,value FROM preferences WHERE key IN (
+            'handwriting_output','key_height','haptic','haptic_strength','roots','zhuyin_traditional',
+            'number_row','english_auto_capitalize','symbol_auto_return','calculation_candidates',
+            'wubi_frequency','theme','auto_unique','fifth_commit','wubi_enter_action')""", null
+    ).use { cursor -> buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) } }
+
     @Synchronized fun put(key: String, value: String) {
         db.execSQL("INSERT OR REPLACE INTO preferences VALUES(?,?)", arrayOf(key, value))
     }
@@ -194,6 +201,31 @@ class LocalStore(file: File, private val now: () -> Long = System::currentTimeMi
 /** Open and query only from the IME worker. SQL values are always bound. */
 class WubiRepository(context: Context, private val personal: LocalStore) : Lexicon, AutoCloseable {
     private val db = ChineseDatabase.open(context)
+    // Only immutable dictionary rows. Never cache the merged result, custom phrases or scores.
+    private val prefixes = arrayOfNulls<List<Candidate>>(25)
+    internal var cachePrefixes = true
+
+    private inline fun visitCompletions(code: String, accept: (Candidate) -> Boolean) {
+        val slot = if (cachePrefixes && code.length == 1) code[0] - 'a' else -1
+        if (slot >= 0) prefixes[slot]?.let { rows ->
+            for (row in rows) if (!accept(row)) break
+            return
+        }
+        val rows = if (slot >= 0) ArrayList<Candidate>(80) else null
+        db.rawQuery(
+            "SELECT text,code FROM entries WHERE code>? AND code<? ORDER BY length(code),weight DESC,text LIMIT 80",
+            arrayOf(code, code + "z")
+        ).use { cursor ->
+            var more = true
+            while ((more || rows != null) && cursor.moveToNext()) {
+                val row = Candidate(cursor.getString(0), cursor.getString(1), false)
+                rows?.add(row)
+                if (more) more = accept(row)
+            }
+        }
+        if (rows != null) prefixes[slot] = rows
+    }
+
     override fun lookup(code: String): List<Candidate> {
         require(code.matches(Regex("[a-y]{1,4}")))
         val result = personal.phrases(code).toMutableList()
@@ -202,8 +234,9 @@ class WubiRepository(context: Context, private val personal: LocalStore) : Lexic
             while (it.moveToNext()) if (seen.add(it.getString(0))) result += Candidate(it.getString(0), it.getString(1))
         }
         if (code.length < 4 && result.size < 40) {
-            db.rawQuery("SELECT text,code FROM entries WHERE code>? AND code<? ORDER BY length(code),weight DESC,text LIMIT 80", arrayOf(code, code + "z")).use {
-                while (it.moveToNext() && result.size < 40) if (seen.add(it.getString(0))) result += Candidate(it.getString(0), it.getString(1), false)
+            visitCompletions(code) { candidate ->
+                if (seen.add(candidate.text)) result += candidate
+                result.size < 40
             }
         }
         return result
@@ -227,5 +260,8 @@ class WubiRepository(context: Context, private val personal: LocalStore) : Lexic
     fun containsBuiltin(code: String, text: String): Boolean = db.rawQuery(
         "SELECT 1 FROM entries WHERE code=? AND text=? LIMIT 1", arrayOf(code, text)
     ).use { it.moveToFirst() }
-    override fun close() = db.close()
+    override fun close() {
+        prefixes.fill(null)
+        db.close()
+    }
 }
