@@ -1,6 +1,7 @@
 # 验证记录
 
 - [0.8.1 注音与共享中文词库](VALIDATION-0.8.1.md)，192 项 JVM、267 项模拟器回归通过。角标修正后复跑注音专项 42 项通过。注音专项真机待验收。
+  - [2026-12-27 官网六页更新与公网验证](VALIDATION-0.8.1.md#web-update)
   - [Release 双 ARM 架构与原生库压缩验证](VALIDATION-0.8.1.md#release-arm-apk)，未签名 APK 94,991,364 字节。
   - [2026-12-27 五笔输入性能首批实现与模拟器验证](VALIDATION-0.8.1.md#input-performance-implementation)，195 项 JVM、275 项全量模拟器和 2 项定速检查通过。[正式包已覆盖安装](VALIDATION-0.8.1.md#performance-release-install)，用户真机试用确认打字明显加快。
   - [2026-12-27 输入性能方案只读分析](VALIDATION-0.8.1.md#input-performance-review)，仅桌面 SQLite 与文档检查。

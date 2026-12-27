@@ -47,4 +47,4 @@ git diff --check
 
 检查静态结构、相对链接与锚点、发行页入口、资源哈希、关键隐私限制，以及本机临时 HTTP 服务的返回状态。该检查不代替真实浏览器视觉和无障碍验证。
 
-部署时可直接把本目录作为静态站点根目录，无需 URL 重写或构建。保持 HTML、assets 和 LICENSE.txt 一起分发，勿把应用签名、个人 JSON 或 APK 随意复制到网站目录。源码已纳入 Git，仍处于本地开发，未部署。实际检查及当前浏览器验证限制见 [0.5.2 官网补记](../docs/validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。
+部署时可直接把本目录作为静态站点根目录，无需 URL 重写或构建。保持 HTML、assets 和 LICENSE.txt 一起分发，勿把应用签名、个人 JSON 或 APK 随意复制到网站目录。[官网](https://ime.fansonx.com/) 已上线。见 [0.8.1 六页更新验证](../docs/validation/VALIDATION-0.8.1.md#web-update)。早期检查见 [0.5.2 官网补记](../docs/validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。

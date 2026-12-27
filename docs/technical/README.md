@@ -17,7 +17,7 @@
 
 此前开发版 **0.5.3 / 25** 修复长按退格删空后持续删除，以及宿主周边位置不可用时英文补全遗漏首字母；英文候选新增 English、England 等常见专名的规范大小写。新增对应回归及真实光标/选区检查；实际验证和未验证项见 [0.5.3 验证](../validation/VALIDATION-0.5.3.md)。用户已反馈问题修复并授权提交本轮改动，未授权推送。
 
-2026-11-14 新增独立于应用的[静态官网](OFFICIAL_WEB.md)，代码在 [`official_web/`](../../official_web/README.md)。本地开发待审阅，未部署、未提交；未改变应用版本或运行时。检查与浏览器验证限制见 [0.5.2 官网补记](../validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。
+2026-11-14 新增独立于应用的[静态官网](OFFICIAL_WEB.md)，代码在 [`official_web/`](../../official_web/README.md)。2026-12-27 已按 0.8.1 更新[线上六页](../validation/VALIDATION-0.8.1.md#web-update)。检查与浏览器验证限制见 [0.5.2 官网补记](../validation/VALIDATION-0.5.2.md#2026-11-14-官网开发补记)。
 
 此前 **0.5.2 / versionCode 24**：普通候选条惰性测量/复用，展开用原生 ListView 每批 40 项按需显示；前缀补全、完整词库及引擎协议保持。新增绿色键盘与划线地球原创矢量图标，无新依赖/权限。实现见 [候选性能](CANDIDATE_PERFORMANCE.md)、[方案](proposals/2026-11-13-candidate-performance.md)，实际检查见 [0.5.2 验证](../validation/VALIDATION-0.5.2.md)。用户已于 2026-11-14 确认真机验收通过并授权提交，未授权推送；下方状态为历史记录。
 

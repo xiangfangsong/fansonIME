@@ -115,3 +115,12 @@ SELECT text,code FROM (
 - Build Tools 36.0.0 的 `aapt dump badging`、`aapt dump xmltree` 和 `zipalign -c 4` 核对两包。Release 只有 arm64-v8a、armeabi-v7a，extractNativeLibs 开启。Debug 保留 x86_64 且关闭解压。两包仅有振动和录音权限。
 - 用 Python zipfile 检查两包 CRC，Release 中 4 个 ARM 原生库均为 DEFLATE，解压内容与本地原通用包一致，53 个 assets 文件也逐一相同。
 - 核对本地 IDE 工程关联和 app 运行配置仍指向 FansonIME.app。未执行 Android Studio 同步或签名打包，未安装新包或测试 ARM 设备听写。此前真机安装记录针对压缩调整前的包。
+
+<a id="web-update"></a>
+## 2026-12-27 官网六页更新与公网验证
+
+按 0.8.1 更新[官网](https://ime.fansonx.com/)的五笔词库和连续输入说明、注音、手写、听写、韩汉转换、算式、剪贴板、权限、第三方资料与 ARM 兼容范围。保留截图、样式、脚本和下载入口。
+
+- 运行 `python -X utf8 official_web/tools/verify_site.py`，6 页、176 个本地链接与资源或锚点、8 项来源哈希、30 个本地 HTTP 200 全部通过。`git diff --check` 通过。
+- 部署前以 `sha256sum -c` 核对原页、站点外备份和上传文件，逐页替换后复查六页均匹配。以 `curl.exe -fsSL` 请求公网首页及其余五页，响应正文与本地文件逐字节一致。Gitee 发行页返回 200，可见 FansonIME v0.8.1。
+- 用户已确认官网验收完成。部署检查未单独执行浏览器视觉与触控测试，未下载或安装 APK，未改变应用运行时。
